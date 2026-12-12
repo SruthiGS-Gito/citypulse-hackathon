@@ -236,3 +236,36 @@ def test_pass_purchase_is_rate_limited_per_holder(client, holder):
     codes = [_buy(client, holder).status_code for _ in range(7)]
     assert codes[:5] == [201] * 5  # holder bucket capacity 5
     assert codes[5] == 429
+
+
+# ---------- Demo: simulate rush ----------
+
+
+def test_rush_admits_simulated_passes_through_real_path(client):
+    res = client.post(
+        "/api/v1/demo/rush",
+        json={"attractionId": TEST_ATTRACTION, "count": 3, "gateId": "pytest-rush"},
+        headers={"X-Gate-Key": GATE_KEY},
+    )
+    assert res.status_code == 200, res.text
+    body = res.json()
+    assert (body["simulated"], body["admitted"]) == (True, 3)
+    with pg_conn() as conn:
+        n = conn.execute(
+            "SELECT count(*) FROM scans WHERE gate_id = %s AND simulated", ("pytest-rush",)
+        ).fetchone()[0]
+    assert n >= 3
+
+
+def test_rush_needs_gate_key_and_bounded_count(client):
+    url = "/api/v1/demo/rush"
+    ok = {"attractionId": TEST_ATTRACTION, "count": 1}
+    assert _code(client.post(url, json=ok, headers={"X-Gate-Key": "nope"})) == "GATE_UNAUTHORIZED"
+    too_many = {"attractionId": TEST_ATTRACTION, "count": 201}
+    assert client.post(url, json=too_many, headers={"X-Gate-Key": GATE_KEY}).status_code == 422
+
+
+def test_scan_reports_server_time(client, holder):
+    token = _buy(client, holder).json()["qr"]["token"]
+    body = _scan(client, token).json()
+    assert body["serverMs"] >= 0

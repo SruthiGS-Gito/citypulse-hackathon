@@ -55,3 +55,43 @@ export interface Plan {
   totalKm: number;
   note: string;
 }
+
+// ---------- Wallet & gate (SPEC §5) ----------
+
+export type PassStatus = 'booked' | 'used' | 'cancelled';
+
+export interface Pass {
+  passId: string;
+  attractionId: string;
+  /** ISO 8601, UTC */
+  slotStart: string;
+  slotEnd: string;
+  status: PassStatus;
+  payment: { ref: string; amountPaise: number; note: string };
+}
+
+export interface QrToken {
+  token: string;
+  /** epoch seconds */
+  expiresAt: number;
+}
+
+export interface PassCreated extends Pass {
+  qr: QrToken;
+}
+
+export interface ScanResult {
+  result: 'admitted';
+  attractionId: string;
+  scannedAt: string;
+  serverMs: number;
+}
+
+export interface RushResult {
+  simulated: true;
+  attractionId: string;
+  requested: number;
+  admitted: number;
+  serverMs: number;
+  note: string;
+}

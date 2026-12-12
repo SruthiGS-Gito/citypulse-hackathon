@@ -8,15 +8,16 @@ import {
   Card,
   crowdRank,
   CrowdBadge,
+  CrowdMeter,
   EmptyState,
   ErrorState,
   Illustration,
   LoadingSkeleton,
   radius,
-  SimulatedChip,
   space,
   Txt,
   useBreakpoint,
+  usePolling,
   useRequest,
   useTheme,
   type Attraction,
@@ -48,9 +49,13 @@ export function pickFeatured(items: Attraction[]): Attraction | undefined {
 
 export function HomeScreen({ passSlot, onOpenAttraction }: HomeScreenProps) {
   const { isWide } = useBreakpoint();
-  const attractions = useRequest((s) => api.attractions(s), []);
+  // Live: poll every 3 s; the last good answer stays on screen between polls.
+  const attractions = usePolling((s) => api.attractions(s), 3000, []);
   const featured = attractions.status === 'success' ? pickFeatured(attractions.data) : undefined;
-  const suggestions = useRequest(featured ? (s) => api.suggestions(featured.id, s) : null, [featured?.id]);
+  const suggestions = useRequest(featured ? (s) => api.suggestions(featured.id, s) : null, [
+    featured?.id,
+    featured?.crowd.level,
+  ]);
   const now = new Date();
 
   let body: ReactNode;
@@ -72,6 +77,7 @@ export function HomeScreen({ passSlot, onOpenAttraction }: HomeScreenProps) {
       <View style={{ gap: space[7] }}>
         <FeaturedCard
           attraction={featured}
+          stale={attractions.stale}
           suggestions={suggestions.status === 'success' ? suggestions.data : undefined}
           suggestionsLoading={suggestions.status === 'loading'}
           onOpen={onOpenAttraction}
@@ -82,6 +88,7 @@ export function HomeScreen({ passSlot, onOpenAttraction }: HomeScreenProps) {
           originName={featured.name}
           onOpen={onOpenAttraction}
         />
+        <LiveCrowdList items={attractions.data.filter((a) => !a.dayTrip)} stale={attractions.stale} onOpen={onOpenAttraction} />
         {dayTrips.length > 0 && <DayTrips items={dayTrips} onOpen={onOpenAttraction} />}
       </View>
     );
@@ -123,11 +130,13 @@ export function HomeScreen({ passSlot, onOpenAttraction }: HomeScreenProps) {
 
 function FeaturedCard({
   attraction,
+  stale,
   suggestions,
   suggestionsLoading,
   onOpen,
 }: {
   attraction: Attraction;
+  stale: boolean;
   suggestions?: Suggestion[];
   suggestionsLoading: boolean;
   onOpen: (id: string) => void;
@@ -177,15 +186,12 @@ function FeaturedCard({
             gap: space[3],
           }}
         >
-          <View>
+          <View style={{ flex: 1, minWidth: 220, gap: space[1] }}>
             <Txt variant="small" tone="subtle">
-              Estimated occupancy
+              Live crowd (estimated occupancy)
             </Txt>
-            <Txt variant="h3">
-              {attraction.ratio === null ? 'No recent data' : `${Math.round(attraction.ratio * 100)}% of capacity`}
-            </Txt>
+            <CrowdMeter state={attraction.crowd} capacity={attraction.capacity} stale={stale} />
           </View>
-          {attraction.crowd.status === 'SIMULATED' && <SimulatedChip />}
         </View>
 
         {suggestionsLoading && <Txt tone="muted">Finding quieter places nearby…</Txt>}
@@ -242,16 +248,19 @@ function QuieterRow({
       <View style={{ gap: space[1] }}>
         <Txt variant="h3">Quieter alternatives right now</Txt>
         <Txt variant="small" tone="muted">
-          Within 5 km of {originName}. Distances are straight-line between approximate map points.
+          Within 5 km of {originName}. Distances are straight-line between approximate map points. Only places
+          with recent crowd data are compared.
         </Txt>
-        <SimulatedChip />
       </View>
       {state.status === 'loading' && <LoadingSkeleton blocks={[180]} />}
       {state.status === 'error' && (
         <ErrorState title="Couldn't load suggestions" message="Try again in a moment." onRetry={state.reload} />
       )}
       {state.status === 'success' && state.data.length === 0 && (
-        <EmptyState title="Nothing quieter nearby" message="Every place within 5 km is just as busy right now." />
+        <EmptyState
+          title="Nothing quieter nearby"
+          message="No place within 5 km has recent crowd data showing it quieter right now."
+        />
       )}
       {state.status === 'success' && state.data.length > 0 && (
         <ScrollView horizontal showsHorizontalScrollIndicator contentContainerStyle={{ gap: space[4], paddingBottom: space[2] }}>
@@ -327,6 +336,53 @@ function DayTrips({ items, onOpen }: { items: Attraction[]; onOpen: (id: string)
           <CrowdBadge level={a.crowd.level} size="sm" />
         </Pressable>
       ))}
+    </View>
+  );
+}
+
+/** Every walkable place with its live level, quietest first. Updates with the 3 s poll. */
+function LiveCrowdList({
+  items,
+  stale,
+  onOpen,
+}: {
+  items: Attraction[];
+  stale: boolean;
+  onOpen: (id: string) => void;
+}) {
+  const { colors } = useTheme();
+  const sorted = [...items].sort(
+    (a, b) =>
+      (a.crowd.level ? crowdRank[a.crowd.level] : 9) - (b.crowd.level ? crowdRank[b.crowd.level] : 9) ||
+      (a.ratio ?? 1) - (b.ratio ?? 1),
+  );
+  return (
+    <View style={{ gap: space[3] }}>
+      <Txt variant="h3">Live crowd now</Txt>
+      <Txt variant="small" tone="subtle">
+        From gate scans, refreshed every 3 s.{stale ? ' Connection lost: showing the last update.' : ''}
+      </Txt>
+      <View style={{ gap: space[2] }}>
+        {sorted.map((a) => (
+          <Pressable
+            key={a.id}
+            accessibilityRole="button"
+            accessibilityLabel={`${a.name}. Open details.`}
+            onPress={() => onOpen(a.id)}
+            style={{
+              padding: space[4],
+              borderRadius: radius.xl,
+              borderWidth: 1,
+              borderColor: colors.border,
+              backgroundColor: colors.surface,
+              gap: space[2],
+            }}
+          >
+            <Txt variant="bodyStrong">{a.name}</Txt>
+            <CrowdMeter state={a.crowd} capacity={a.capacity} compact stale={stale} />
+          </Pressable>
+        ))}
+      </View>
     </View>
   );
 }

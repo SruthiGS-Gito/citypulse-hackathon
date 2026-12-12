@@ -11,6 +11,7 @@ from __future__ import annotations
 import hmac
 import logging
 import re
+import time
 import uuid
 from datetime import UTC, datetime
 from typing import Annotated, Literal
@@ -34,6 +35,7 @@ from app.geo import WALK_RADIUS_KM, day_trip_ids, haversine_km, within_radius
 from app.ratelimit import (
     PASS_PER_HOLDER,
     PASS_PER_IP,
+    RUSH_PER_IP,
     SCAN_PER_GATE,
     SCAN_PER_IP,
     Bucket,
@@ -151,6 +153,26 @@ class ScanOut(BaseModel):
     result: Literal["admitted"]
     attractionId: str
     scannedAt: datetime
+    serverMs: float = Field(description="Time spent inside the BFF for this scan")
+
+
+class RushIn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    attractionId: str = Field(pattern=SLUG)
+    count: int = Field(ge=1, le=200)
+    gateId: str = Field(default="sim-gate", pattern=GATE)
+
+
+class RushOut(BaseModel):
+    simulated: Literal[True] = True
+    attractionId: str
+    requested: int
+    admitted: int
+    serverMs: float
+    note: str = (
+        "Simulated entries: demo passes created and admitted through the same sign -> verify -> "
+        "single-transaction scan path as real gates."
+    )
 
 
 # ---------- Request models ----------
@@ -513,10 +535,10 @@ def scan(
     x_gate_key: Annotated[str, Header(alias="X-Gate-Key", max_length=256)],
 ) -> ScanOut:
     """Validate a QR token at a gate. Each rejection has its own reason code."""
+    t0 = time.perf_counter()
     s = get_settings()
     _limit(limiter, SCAN_PER_IP, _client_ip(request))  # before auth: slows key guessing
-    if not hmac.compare_digest(x_gate_key.encode(), s.gate_api_key.get_secret_value().encode()):
-        raise HTTPException(401, {"code": "GATE_UNAUTHORIZED", "message": "Unknown gate"})
+    _check_gate_key(x_gate_key)
     _limit(limiter, SCAN_PER_GATE, body.gateId)
 
     try:
@@ -547,4 +569,69 @@ def scan(
             log.info("scan rejected code=%s gate=%s", e.code, body.gateId)
             raise
     log.info("scan admitted attraction=%s gate=%s", adm.attraction_id, body.gateId)
-    return ScanOut(result="admitted", attractionId=adm.attraction_id, scannedAt=adm.scanned_at)
+    return ScanOut(
+        result="admitted",
+        attractionId=adm.attraction_id,
+        scannedAt=adm.scanned_at,
+        serverMs=round((time.perf_counter() - t0) * 1000, 1),
+    )
+
+
+def _check_gate_key(given: str) -> None:
+    expected = get_settings().gate_api_key.get_secret_value().encode()
+    if not hmac.compare_digest(given.encode(), expected):
+        raise HTTPException(401, {"code": "GATE_UNAUTHORIZED", "message": "Unknown gate"})
+
+
+# ----- Demo tools -----
+
+
+@app.post("/api/v1/demo/rush", response_model=RushOut, dependencies=[Depends(require_secrets)])
+def simulate_rush(
+    body: RushIn,
+    request: Request,
+    content: Content,
+    limiter: Limiter,
+    x_gate_key: Annotated[str, Header(alias="X-Gate-Key", max_length=256)],
+) -> RushOut:
+    """Demo only: create `count` simulated passes for the current slot and admit each one
+    through the real path (sign token, verify it, check venue + slot, one-transaction scan
+    with outbox row). Every event is flagged simulated=true. Needs the gate key."""
+    if not get_settings().demo_tools:
+        raise HTTPException(404, {"code": "NOT_FOUND", "message": "Demo tools are off"})
+    t0 = time.perf_counter()
+    _limit(limiter, RUSH_PER_IP, _client_ip(request))
+    _check_gate_key(x_gate_key)
+    if not any(a.id == body.attractionId for a in content):
+        raise HTTPException(404, {"code": "NOT_FOUND", "message": "Unknown attraction"})
+
+    secret = get_settings().qr_signing_secret.get_secret_value().encode()
+    now = datetime.now(UTC)
+    start = now.astimezone(tickets.IST).replace(minute=0, second=0, microsecond=0)
+    start_utc, end_utc = tickets.validate_slot(start, now)
+    sim_holder = str(uuid.uuid4())  # one throwaway holder per burst, no person behind it
+    admitted = 0
+    with pg_conn() as conn:
+        for _ in range(body.count):
+            row = tickets.create_pass(conn, sim_holder, body.attractionId, start_utc, end_utc)
+            token, _exp = qr.sign(
+                secret,
+                pass_id=row.id,
+                attraction_id=row.attraction_id,
+                slot_start=int(row.slot_start.timestamp()),
+                slot_end=int(row.slot_end.timestamp()),
+            )
+            claims = qr.verify(secret, token)
+            if claims.aid != body.attractionId or not tickets.in_entry_window(
+                claims, int(time.time())
+            ):
+                continue
+            tickets.admit(conn, claims, gate_id=body.gateId, simulated=True)
+            admitted += 1
+    log.info("demo rush attraction=%s admitted=%d (simulated)", body.attractionId, admitted)
+    return RushOut(
+        attractionId=body.attractionId,
+        requested=body.count,
+        admitted=admitted,
+        serverMs=round((time.perf_counter() - t0) * 1000, 1),
+    )

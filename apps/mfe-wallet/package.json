@@ -9,6 +9,7 @@
   "peerDependencies": {
     "lucide-react-native": "*",
     "react": "*",
-    "react-native": "*"
+    "react-native": "*",
+    "react-qr-code": "*"
   }
 }

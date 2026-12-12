@@ -6,9 +6,9 @@ import { Txt } from './Txt';
 
 /**
  * Honesty label. Shown next to every crowd value.
- * `freshness` says where the number came from (e.g. "Seed snapshot" until the live pipeline exists).
+ * `freshness` says where the number came from.
  */
-export function SimulatedChip({ freshness = 'Seed snapshot, not live' }: { freshness?: string }) {
+export function SimulatedChip({ freshness = 'From simulated gate scans' }: { freshness?: string }) {
   const { colors } = useTheme();
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>

@@ -47,6 +47,8 @@ class Settings(BaseSettings):
     qr_signing_secret: SecretStr = SecretStr("")
     gate_api_key: SecretStr = SecretStr("")
     qr_ttl_seconds: int = 60
+    # Demo tools (POST /api/v1/demo/rush). Turn off outside a demo: DEMO_TOOLS=false
+    demo_tools: bool = True
 
     # Browser dev server (Expo web) runs on another port, so allow it explicitly. No wildcard.
     cors_origins: str = "http://localhost:8081,http://127.0.0.1:8081"

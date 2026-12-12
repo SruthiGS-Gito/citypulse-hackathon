@@ -182,7 +182,7 @@ function Sidebar({ width }: { width: number }) {
         <Txt variant="small" tone="muted">
           Crowd levels
         </Txt>
-        <SimulatedChip />
+        <SimulatedChip freshness="Live from gate scans; simulator traffic is labelled" />
       </View>
     </ScrollView>
   );

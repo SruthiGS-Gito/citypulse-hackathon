@@ -47,6 +47,8 @@ SCAN_PER_IP = Bucket("scan:ip", 40, 20.0)
 # Pass purchase: per holder and per client IP. Low, since a person buys few passes.
 PASS_PER_HOLDER = Bucket("pass:holder", 5, 0.2)
 PASS_PER_IP = Bucket("pass:ip", 20, 1.0)
+# Demo "Simulate rush": a few bursts, then one per 10 s.
+RUSH_PER_IP = Bucket("rush:ip", 5, 0.1)
 
 
 class RateLimiter:

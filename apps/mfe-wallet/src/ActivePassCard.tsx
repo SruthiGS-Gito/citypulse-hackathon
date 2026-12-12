@@ -1,13 +1,18 @@
 import { QrCode } from 'lucide-react-native';
 import { View } from 'react-native';
-import { Button, palette, radius, space, Txt, useTheme } from '@citypulse/shared';
+import { api, Button, istDay, istTime, palette, radius, space, Txt, usePolling, useTheme } from '@citypulse/shared';
 
-/**
- * Home widget: the visitor's next pass. The tickets API isn't built yet, so this honestly
- * shows the "no pass" state with a call to action instead of a fake pass.
- */
+/** Home widget: the visitor's next booked pass (from the BFF), or a call to action. */
 export function ActivePassCard({ onBook }: { onBook: () => void }) {
   const { colors } = useTheme();
+  const passes = usePolling((s) => api.myPasses(s), 10_000, []);
+  const next =
+    passes.status === 'success'
+      ? passes.data
+          .filter((p) => p.status === 'booked' && Date.parse(p.slotEnd) > Date.now())
+          .sort((a, b) => Date.parse(a.slotStart) - Date.parse(b.slotStart))[0]
+      : undefined;
+
   return (
     <View
       accessibilityLabel="Active city pass"
@@ -23,11 +28,22 @@ export function ActivePassCard({ onBook }: { onBook: () => void }) {
       </View>
       <View style={{ gap: space[1] }}>
         <Txt variant="h2" tone="onPrimary">
-          No pass yet
+          {next ? 'Ready to scan' : 'No pass yet'}
         </Txt>
-        <Txt tone="onPrimaryAccent">Book a timed entry to get a QR pass for your slot.</Txt>
+        <Txt tone="onPrimaryAccent">
+          {next
+            ? `${istDay(next.slotStart)} · ${istTime(next.slotStart)}–${istTime(next.slotEnd)} IST`
+            : passes.status === 'error'
+              ? "Can't reach the server to check your passes."
+              : 'Book a timed entry to get a QR pass for your slot.'}
+        </Txt>
       </View>
-      <Button kind="cta" label="Book timed entry" icon={<QrCode size={18} color={colors.onCta} />} onPress={onBook} />
+      <Button
+        kind="cta"
+        label={next ? 'Show my QR pass' : 'Book timed entry'}
+        icon={<QrCode size={18} color={colors.onCta} />}
+        onPress={onBook}
+      />
     </View>
   );
 }
