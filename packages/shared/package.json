@@ -1,0 +1,13 @@
+{
+  "name": "@citypulse/shared",
+  "version": "0.1.0",
+  "private": true,
+  "description": "CityPulse design tokens, theme, API client and UI primitives shared by the shell and MFEs",
+  "main": "index.ts",
+  "peerDependencies": {
+    "lucide-react-native": "*",
+    "react": "*",
+    "react-native": "*",
+    "react-native-svg": "*"
+  }
+}

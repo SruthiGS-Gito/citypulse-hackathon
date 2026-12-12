@@ -1,0 +1,14 @@
+# BFF dependencies — exact pins. Each version checked with `pip index versions` on 2026-12-12.
+# Runtime
+fastapi==0.168.0
+uvicorn==0.56.0
+pydantic==2.14.4
+pydantic-settings==2.16.4
+psycopg==3.3.10
+psycopg-binary==3.3.10
+redis==8.2.0
+pymongo==4.20.3
+# Dev / test
+pytest==9.2.0
+httpx==0.29.0
+ruff==0.17.7

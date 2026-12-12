@@ -1,0 +1,14 @@
+{
+  "name": "@citypulse/mfe-crowd-map",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "dependencies": {
+    "@citypulse/shared": "*"
+  },
+  "peerDependencies": {
+    "lucide-react-native": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

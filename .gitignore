@@ -1,0 +1,53 @@
+# Python venv (pre-existing, not part of the app)
+hackathon-env/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Node / Expo
+node_modules/
+dist/
+build/
+coverage/
+.expo/
+.expo-shared/
+web-build/
+*.tsbuildinfo
+npm-debug.log*
+
+# Logs / OS / editors
+*.log
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+
+# Local docker volumes if bind-mounted
+infra/data/
+
+# Organiser material (not for the public repo)
+problem_statement.jpeg
+Agentic AI & Skills HACKATHON*.pdf
+
+# Design prototype: local reference only (contains unverified claims)
+docs/design/gemini-reference.jsx
+
+# Local build check output
+.expo-export-check/
+
+# Template-added Claude Code settings (plugins not enabled without review)
+apps/shell/.claude/
+
+# Python build / tool caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+
+CLAUDE.md
+AGENTS.md
+.claude/

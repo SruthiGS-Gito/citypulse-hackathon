@@ -1,0 +1,14 @@
+{
+  "name": "@citypulse/mfe-wallet",
+  "version": "0.1.0",
+  "private": true,
+  "main": "index.ts",
+  "dependencies": {
+    "@citypulse/shared": "*"
+  },
+  "peerDependencies": {
+    "lucide-react-native": "*",
+    "react": "*",
+    "react-native": "*"
+  }
+}

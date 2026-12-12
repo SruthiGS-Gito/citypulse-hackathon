@@ -1,0 +1,13 @@
+{
+  "name": "citypulse",
+  "private": true,
+  "version": "0.0.0",
+  "description": "City Museum Pass, Crowd Meter & Audio Walk - hackathon monorepo (JS workspaces = frontend only; backend is Python)",
+  "workspaces": [
+    "apps/*",
+    "packages/*"
+  ],
+  "engines": {
+    "node": ">=24"
+  }
+}

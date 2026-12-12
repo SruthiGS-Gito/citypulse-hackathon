@@ -1,0 +1,141 @@
+{
+  "meta": {
+    "city": "Thiruvananthapuram",
+    "note": "Demo seed data. Names checked by web search (see docs/SOURCES.md). Coordinates are approximate. 'locationStatus' says whether a coordinate came from a cited source (VERIFIED_APPROX) or is an unverified estimate (ILLUSTRATIVE). Every capacity is ILLUSTRATIVE (invented for the crowd model). Every crowd value is SIMULATED. No history, opening hours or prices are stated.",
+    "updated": "2026-12-12"
+  },
+  "attractions": [
+    {
+      "id": "koyikkal-palace",
+      "name": "Koyikkal Palace",
+      "category": "palace museum",
+      "location": { "lat": 8.6028, "lng": 76.9989 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 200,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 30, "status": "SIMULATED" },
+      "sources": ["S1", "S2"]
+    },
+    {
+      "id": "kuthiramalika-palace-museum",
+      "name": "Kuthiramalika Palace Museum",
+      "category": "palace museum",
+      "location": { "lat": 8.4830, "lng": 76.9452 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 150,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "amber", "occupancy": 100, "status": "SIMULATED" },
+      "sources": ["S3"]
+    },
+    {
+      "id": "napier-museum",
+      "name": "Napier Museum",
+      "category": "museum",
+      "location": { "lat": 8.5089, "lng": 76.9554 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 300,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "red", "occupancy": 270, "status": "SIMULATED" },
+      "sources": ["S4", "S5"]
+    },
+    {
+      "id": "sree-chitra-art-gallery",
+      "name": "Sree Chitra Art Gallery",
+      "category": "art gallery",
+      "location": { "lat": 8.5100, "lng": 76.9550 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 120,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 30, "status": "SIMULATED" },
+      "sources": ["S3", "S5"]
+    },
+    {
+      "id": "thiruvananthapuram-zoo",
+      "name": "Thiruvananthapuram Zoo",
+      "category": "zoo",
+      "location": { "lat": 8.5078, "lng": 76.9560 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 1500,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "amber", "occupancy": 1000, "status": "SIMULATED" },
+      "sources": ["S6"]
+    },
+    {
+      "id": "keralam-museum-history-heritage",
+      "name": "Keralam Museum of History and Heritage",
+      "category": "museum",
+      "location": { "lat": 8.5065, "lng": 76.9545 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 150,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 40, "status": "SIMULATED" },
+      "sources": ["S7"]
+    },
+    {
+      "id": "kanakakkunnu-palace",
+      "name": "Kanakakkunnu Palace",
+      "category": "palace grounds",
+      "location": { "lat": 8.5120, "lng": 76.9575 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 600,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 120, "status": "SIMULATED" },
+      "sources": ["S3"]
+    },
+    {
+      "id": "kerala-science-technology-museum",
+      "name": "Kerala Science and Technology Museum",
+      "category": "science museum",
+      "location": { "lat": 8.5055, "lng": 76.9505 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 400,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "amber", "occupancy": 260, "status": "SIMULATED" },
+      "sources": ["S8", "S9"]
+    },
+    {
+      "id": "priyadarshini-planetarium",
+      "name": "Priyadarshini Planetarium",
+      "category": "planetarium",
+      "location": { "lat": 8.5052, "lng": 76.9500 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 200,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 50, "status": "SIMULATED" },
+      "sources": ["S3", "S10"]
+    },
+    {
+      "id": "shanghumukham-beach",
+      "name": "Shanghumukham Beach",
+      "category": "beach",
+      "location": { "lat": 8.4811295, "lng": 76.9123703 },
+      "locationStatus": "VERIFIED_APPROX",
+      "capacity": 3000,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "amber", "occupancy": 2000, "status": "SIMULATED" },
+      "sources": ["S11"]
+    },
+    {
+      "id": "veli-tourist-village",
+      "name": "Veli Tourist Village",
+      "category": "tourist village",
+      "location": { "lat": 8.5130, "lng": 76.8870 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 2000,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 400, "status": "SIMULATED" },
+      "sources": ["S12"]
+    },
+    {
+      "id": "akkulam-tourist-village",
+      "name": "Akkulam Tourist Village",
+      "category": "tourist village",
+      "location": { "lat": 8.5320, "lng": 76.8960 },
+      "locationStatus": "ILLUSTRATIVE",
+      "capacity": 1500,
+      "capacityStatus": "ILLUSTRATIVE",
+      "crowd": { "level": "green", "occupancy": 200, "status": "SIMULATED" },
+      "sources": ["S13"]
+    }
+  ]
+}

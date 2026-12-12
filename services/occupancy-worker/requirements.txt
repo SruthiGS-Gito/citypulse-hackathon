@@ -1,0 +1,10 @@
+# Occupancy worker dependencies — exact pins. Each version checked with `pip index versions`
+# on 2026-12-12 (already present in hackathon-env; nothing newly installed).
+confluent-kafka==2.16.2
+redis==8.2.0
+pymongo==4.20.3
+pydantic==2.14.4
+pydantic-settings==2.16.4
+# Dev / test
+pytest==9.2.0
+ruff==0.17.7

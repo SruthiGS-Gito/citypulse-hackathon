@@ -1,0 +1,238 @@
+"""Pass purchase + gate scan against the real Postgres and Redis containers.
+
+Skipped if the docker stack isn't running. Every pass is for 'test-attraction', so the
+outbox events these tests create are ignored by the occupancy worker (real crowd data is
+never touched). Rate-limit buckets use a unique prefix per test.
+"""
+
+import threading
+import uuid
+from concurrent.futures import ThreadPoolExecutor
+from datetime import UTC, datetime, timedelta
+
+import psycopg
+import pytest
+import redis
+from fastapi.testclient import TestClient
+
+from app import qr, tickets
+from app.clients import pg_conn, redis_client
+from app.main import app, get_content, get_limiter
+from app.ratelimit import RateLimiter
+from tests.conftest import GATE_KEY, TEST_ATTRACTION, TEST_SECRET, test_content
+
+
+@pytest.fixture(scope="module")
+def services():
+    try:
+        with pg_conn() as conn:
+            conn.execute("SELECT 1")
+        redis_client().ping()
+    except (psycopg.OperationalError, redis.RedisError):
+        pytest.skip("Postgres/Redis not reachable (start the docker stack)")
+    yield
+    with pg_conn() as conn:  # tidy up rows created by these tests (outbox rows are kept)
+        conn.execute("DELETE FROM scans WHERE attraction_id = %s", (TEST_ATTRACTION,))
+        conn.execute("DELETE FROM passes WHERE attraction_id = %s", (TEST_ATTRACTION,))
+        conn.commit()
+
+
+@pytest.fixture
+def client(services):
+    prefix = f"rl-pytest-{uuid.uuid4().hex[:8]}"
+    app.dependency_overrides[get_content] = test_content
+    app.dependency_overrides[get_limiter] = lambda: RateLimiter(redis_client(), prefix=prefix)
+    yield TestClient(app)
+    app.dependency_overrides.clear()
+
+
+def _current_slot() -> str:
+    """Start of the current hour in IST, so the pass can be scanned right now."""
+    ist = tickets.IST
+    now = datetime.now(ist)
+    start = now.replace(minute=0, second=0, microsecond=0)
+    if (start + tickets.SLOT_LENGTH - now) < timedelta(minutes=2):  # about to end: next slot
+        start += tickets.SLOT_LENGTH
+    return start.isoformat()
+
+
+def _buy(client, holder, slot=None, attraction=TEST_ATTRACTION):
+    return client.post(
+        "/api/v1/passes",
+        json={"attractionId": attraction, "slotStart": slot or _current_slot()},
+        headers={"X-Holder-Id": holder},
+    )
+
+
+def _scan(client, token, venue=TEST_ATTRACTION, gate="pytest-gate", key=GATE_KEY):
+    return client.post(
+        "/api/v1/scans",
+        json={"token": token, "gateId": gate, "attractionId": venue, "simulated": True},
+        headers={"X-Gate-Key": key},
+    )
+
+
+def _code(res):
+    return res.json()["error"]["code"]
+
+
+# ---------- Passes ----------
+
+
+def test_buy_pass_returns_demo_payment_and_short_lived_qr(client, holder):
+    res = _buy(client, holder)
+    assert res.status_code == 201, res.text
+    body = res.json()
+    assert body["status"] == "booked"
+    assert body["payment"]["ref"].startswith("DEMO-") and body["payment"]["amountPaise"] == 0
+    claims = qr.verify(TEST_SECRET, body["qr"]["token"])
+    assert claims.pid == body["passId"] and claims.aid == TEST_ATTRACTION
+    assert claims.exp - claims.iat == 60
+
+
+def test_buy_pass_validates_input(client, holder):
+    assert _code(_buy(client, holder, attraction="nowhere")) == "NOT_FOUND"
+    assert _code(_buy(client, holder, slot="2026-01-01T10:00:00+05:30")) == "BAD_SLOT"  # past
+    later = datetime.now(tickets.IST).replace(minute=30, second=0, microsecond=0) + timedelta(
+        hours=2
+    )
+    assert _code(_buy(client, holder, slot=later.isoformat())) == "BAD_SLOT"  # not on the hour
+    res = client.post("/api/v1/passes", json={"attractionId": TEST_ATTRACTION,
+                                              "slotStart": _current_slot()})
+    assert res.status_code == 422  # missing X-Holder-Id
+    res = client.post("/api/v1/passes", headers={"X-Holder-Id": "not-a-uuid"},
+                      json={"attractionId": TEST_ATTRACTION, "slotStart": _current_slot()})
+    assert res.status_code == 422
+
+
+def test_qr_refresh_only_for_owner(client, holder):
+    pass_id = _buy(client, holder).json()["passId"]
+    ok = client.get(f"/api/v1/passes/{pass_id}/qr", headers={"X-Holder-Id": holder})
+    assert ok.status_code == 200
+    other = client.get(f"/api/v1/passes/{pass_id}/qr", headers={"X-Holder-Id": str(uuid.uuid4())})
+    assert other.status_code == 404
+
+
+# ---------- Scans: each rejection has its own reason code ----------
+
+
+def test_scan_admits_once_then_already_used(client, holder):
+    token = _buy(client, holder).json()["qr"]["token"]
+    first = _scan(client, token)
+    assert first.status_code == 200, first.text
+    assert first.json()["result"] == "admitted"
+    second = _scan(client, token)
+    assert (second.status_code, _code(second)) == (409, "ALREADY_USED")
+
+
+def test_scan_writes_scan_and_outbox_rows_together(client, holder):
+    body = _buy(client, holder).json()
+    assert _scan(client, body["qr"]["token"]).status_code == 200
+    with pg_conn() as conn:
+        n_scans = conn.execute(
+            "SELECT count(*) FROM scans WHERE pass_id = %s", (body["passId"],)
+        ).fetchone()[0]
+        scanned_at = conn.execute(
+            "SELECT scanned_at FROM scans WHERE pass_id = %s", (body["passId"],)
+        ).fetchone()[0]
+        event = conn.execute(
+            "SELECT aggregatetype, aggregateid, type, payload FROM outbox "
+            "WHERE aggregateid = %s AND payload->>'scannedAt' = %s",
+            (TEST_ATTRACTION, scanned_at.astimezone(UTC).isoformat().replace("+00:00", "Z")),
+        ).fetchone()
+    assert n_scans == 1
+    assert event is not None
+    assert event[:3] == ("gate.scans", TEST_ATTRACTION, "GateScanAccepted")
+    # No personal link in the event: no pass id, no holder id.
+    assert body["passId"] not in str(event[3]) and holder not in str(event[3])
+
+
+def test_tampered_token(client, holder):
+    token = _buy(client, holder).json()["qr"]["token"]
+    bad = token[:-2] + ("A" if token[-2] != "A" else "B") + token[-1]
+    assert _code(_scan(client, bad)) == "TOKEN_TAMPERED"
+
+
+def test_expired_token(client, holder):
+    body = _buy(client, holder).json()
+    claims = qr.verify(TEST_SECRET, body["qr"]["token"])
+    old, _ = qr.sign(
+        TEST_SECRET,
+        pass_id=claims.pid,
+        attraction_id=claims.aid,
+        slot_start=claims.ss,
+        slot_end=claims.se,
+        now=claims.iat - 120,  # issued two minutes ago, lived 60 s
+    )
+    assert _code(_scan(client, old)) == "TOKEN_EXPIRED"
+
+
+def test_wrong_venue(client, holder):
+    token = _buy(client, holder).json()["qr"]["token"]
+    assert _code(_scan(client, token, venue="napier-museum")) == "WRONG_VENUE"
+
+
+def test_wrong_slot(client, holder):
+    future = datetime.now(tickets.IST).replace(minute=0, second=0, microsecond=0) + timedelta(
+        hours=3
+    )
+    token = _buy(client, holder, slot=future.isoformat()).json()["qr"]["token"]
+    assert _code(_scan(client, token)) == "OUTSIDE_SLOT"
+
+
+def test_malformed_token_and_bad_gate_key(client):
+    assert _code(_scan(client, "v1.nope")) == "TOKEN_MALFORMED"
+    res = _scan(client, "v1.nope", key="wrong-key")
+    assert (res.status_code, _code(res)) == (401, "GATE_UNAUTHORIZED")
+
+
+def test_concurrent_double_scan_admits_exactly_one(services, holder):
+    """8 gates scan the same pass at the same instant: one admitted, seven ALREADY_USED."""
+    now = datetime.now(UTC)
+    start = now.replace(minute=0, second=0, microsecond=0)
+    with pg_conn() as conn:
+        row = tickets.create_pass(conn, holder, TEST_ATTRACTION, start, start + timedelta(hours=1))
+    token, _ = qr.sign(
+        TEST_SECRET,
+        pass_id=row.id,
+        attraction_id=TEST_ATTRACTION,
+        slot_start=int(row.slot_start.timestamp()),
+        slot_end=int(row.slot_end.timestamp()),
+    )
+    claims = qr.verify(TEST_SECRET, token)
+    n = 8
+    barrier = threading.Barrier(n)
+
+    def attempt(i: int) -> str:
+        with pg_conn() as conn:
+            barrier.wait()
+            try:
+                tickets.admit(conn, claims, gate_id=f"pytest-gate-{i}", simulated=True)
+                return "admitted"
+            except tickets.Rejected as e:
+                return e.code
+
+    with ThreadPoolExecutor(max_workers=n) as pool:
+        results = list(pool.map(attempt, range(n)))
+
+    assert results.count("admitted") == 1, results
+    assert results.count("ALREADY_USED") == n - 1, results
+    with pg_conn() as conn:
+        assert conn.execute(
+            "SELECT count(*) FROM scans WHERE pass_id = %s", (row.id,)
+        ).fetchone()[0] == 1
+
+
+# ---------- Rate limiting (token bucket) ----------
+
+
+def test_scan_endpoint_is_rate_limited_per_gate(client):
+    codes = [_scan(client, "v1.nope", gate="pytest-burst").status_code for _ in range(25)]
+    assert codes[:20] == [422] * 20  # bucket capacity 20: these reach token validation
+    assert 429 in codes[20:]
+
+
+def test_pass_purchase_is_rate_limited_per_holder(client, holder):
+    codes = [_buy(client, holder).status_code for _ in range(7)]
+    assert codes[:5] == [201] * 5  # holder bucket capacity 5
+    assert codes[5] == 429

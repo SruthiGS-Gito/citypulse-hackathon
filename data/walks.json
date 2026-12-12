@@ -1,0 +1,154 @@
+{
+  "meta": {
+    "note": "Museum Compound audio walk. Scripts copied verbatim from docs/plans/audio-multilingual.md section 4 (facts only from docs/SOURCES.md). English is SOURCED_DRAFT (not yet human-reviewed); Malayalam MISSING. No audio files generated yet (audio: null). Coordinates ILLUSTRATIVE, from data/attractions.json.",
+    "updated": "2026-12-12"
+  },
+  "stops": [
+    {
+      "_id": "walk-museum-compound:1",
+      "walkId": "walk-museum-compound",
+      "order": 1,
+      "attractionId": "napier-museum",
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          76.9554,
+          8.5089
+        ]
+      },
+      "locationStatus": "ILLUSTRATIVE",
+      "sources": [
+        "S4",
+        "S14"
+      ],
+      "content": {
+        "en": {
+          "title": "Napier Museum",
+          "script": "Welcome to the Napier Museum, the first stop on our walk. The museum is named after Lord Napier, whom Kerala Tourism describes as the then Governor General of Madras. Kerala Tourism also says it holds around 550 exhibits of historical and archaeological value. Take your time with the displays. When you're ready, walk a short way through the compound to the zoo.",
+          "textStatus": "SOURCED_DRAFT",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "ml": {
+          "title": null,
+          "script": null,
+          "textStatus": "MISSING",
+          "translatedFrom": "en",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "hi": null
+      },
+      "version": 1
+    },
+    {
+      "_id": "walk-museum-compound:2",
+      "walkId": "walk-museum-compound",
+      "order": 2,
+      "attractionId": "thiruvananthapuram-zoo",
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          76.956,
+          8.5078
+        ]
+      },
+      "locationStatus": "ILLUSTRATIVE",
+      "sources": [
+        "S6",
+        "S16"
+      ],
+      "content": {
+        "en": {
+          "title": "Thiruvananthapuram Zoo",
+          "script": "You're now beside Thiruvananthapuram Zoo, in the same compound as the Napier Museum. Kerala Tourism says the zoo is spread over 30 acres and is one of the largest zoos in India. It lists 1,025 animals from 98 species, including 93 species of birds. Animal counts change over time, so treat these as the official figures when they were published.",
+          "textStatus": "SOURCED_DRAFT",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "ml": {
+          "title": null,
+          "script": null,
+          "textStatus": "MISSING",
+          "translatedFrom": "en",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "hi": null
+      },
+      "version": 1
+    },
+    {
+      "_id": "walk-museum-compound:3",
+      "walkId": "walk-museum-compound",
+      "order": 3,
+      "attractionId": "sree-chitra-art-gallery",
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          76.955,
+          8.51
+        ]
+      },
+      "locationStatus": "ILLUSTRATIVE",
+      "sources": [
+        "S5"
+      ],
+      "content": {
+        "en": {
+          "title": "Sree Chitra Art Gallery",
+          "script": "This is the Sree Chitra Art Gallery. It shares the Museum Compound with the Napier Museum and the zoo, so all three are a short walk apart. Step inside to see the collection at your own pace. We'll add more about the paintings here once we've confirmed the details from an official source. Next, we head to Kanakakkunnu Palace nearby.",
+          "textStatus": "SOURCED_DRAFT",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "ml": {
+          "title": null,
+          "script": null,
+          "textStatus": "MISSING",
+          "translatedFrom": "en",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "hi": null
+      },
+      "version": 1
+    },
+    {
+      "_id": "walk-museum-compound:4",
+      "walkId": "walk-museum-compound",
+      "order": 4,
+      "attractionId": "kanakakkunnu-palace",
+      "location": {
+        "type": "Point",
+        "coordinates": [
+          76.9575,
+          8.512
+        ]
+      },
+      "locationStatus": "ILLUSTRATIVE",
+      "sources": [
+        "S15"
+      ],
+      "content": {
+        "en": {
+          "title": "Kanakakkunnu Palace",
+          "script": "Our last stop is Kanakakkunnu Palace, near the Napier Museum. According to Wikipedia, it is said to have been built by Sree Moolam Thirunal, and INTACH has listed it as a heritage monument. Today the palace and its grounds host many cultural meetings and programmes. Rest here for a moment. The museum where we started is only a short walk away.",
+          "textStatus": "SOURCED_DRAFT",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "ml": {
+          "title": null,
+          "script": null,
+          "textStatus": "MISSING",
+          "translatedFrom": "en",
+          "reviewedBy": null,
+          "audio": null
+        },
+        "hi": null
+      },
+      "version": 1
+    }
+  ]
+}
