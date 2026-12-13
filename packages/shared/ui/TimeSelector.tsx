@@ -1,15 +1,23 @@
-import { Clock3, History, TrendingUp } from 'lucide-react-native';
-import { Pressable, ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import { TIME_CHOICES } from '../timeline';
-import { useTheme } from '../theme';
-import { radius, space } from '../tokens/layout';
+import { useBreakpoint } from '../useBreakpoint';
+import { space } from '../tokens/layout';
 import type { CrowdAt, TimeChoice } from '../types';
+import { InfoButton, Segmented } from './Controls';
 import { Txt } from './Txt';
 
+/** Plain words for the line under the control; method detail lives behind (i). */
+const PLAIN: Record<Exclude<TimeChoice, 'now'>, string> = {
+  '+1h': 'Expected in about an hour',
+  '+2h': 'Expected in about two hours',
+  '+3h': 'Expected in about three hours',
+  earlier: 'Busiest so far today',
+};
+
 /**
- * Segmented time control: Now, +1 h, +2 h, +3 h, Earlier today. 44 px targets, text on every
- * segment. Under it, for any choice other than Now: the source label (e.g. "Predicted from
- * simulated history") and one short "why" line from the BFF.
+ * Time control (DESIGN.md): one segmented bar, equal-width segments: Now, +1 h, +2 h, +3 h,
+ * Earlier today. Under it, for anything but Now, one plain line; the forecast method and its
+ * source (the BFF's label and "why") sit behind an (i).
  */
 export function TimeSelector({
   value,
@@ -22,72 +30,29 @@ export function TimeSelector({
   timeline?: CrowdAt | null;
   error?: boolean;
 }) {
-  const { colors } = useTheme();
-  const Icon = value === 'earlier' ? History : value === 'now' ? Clock3 : TrendingUp;
+  const { width } = useBreakpoint();
+  const narrow = width < 520;
   return (
-    <View style={{ gap: space[2] }}>
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ flexGrow: 1 }}>
-        <View
-          accessibilityRole="radiogroup"
-          accessibilityLabel="Show crowd levels for"
-          style={{
-            flexDirection: 'row',
-            padding: 3,
-            gap: 3,
-            borderRadius: radius.lg,
-            borderWidth: 1,
-            borderColor: colors.glassBorder,
-            backgroundColor: colors.glass,
-          }}
-        >
-          {TIME_CHOICES.map((c) => {
-            const on = c.value === value;
-            return (
-              <Pressable
-                key={c.value}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: on }}
-                accessibilityLabel={c.a11y}
-                onPress={() => onChange(c.value)}
-                style={{
-                  minHeight: 44,
-                  minWidth: 56,
-                  paddingHorizontal: space[3],
-                  justifyContent: 'center',
-                  alignItems: 'center',
-                  borderRadius: radius.md,
-                  backgroundColor: on ? colors.primary : 'transparent',
-                }}
-              >
-                <Txt variant="bodyStrong" color={on ? colors.onPrimary : colors.text}>
-                  {c.label}
-                </Txt>
-              </Pressable>
-            );
-          })}
-        </View>
-      </ScrollView>
+    <View style={{ gap: space[2], maxWidth: 600, width: '100%' }}>
+      <Segmented
+        label="Show crowd levels for"
+        segments={TIME_CHOICES.map((c) => ({ value: c.value, label: narrow && c.value === 'earlier' ? 'Earlier' : c.label, a11y: c.a11y }))}
+        value={value}
+        onChange={onChange}
+      />
       {value !== 'now' && (
-        <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }} accessibilityLiveRegion="polite">
-          <Icon size={16} color={colors.textMuted} aria-hidden />
-          <View style={{ flex: 1, gap: 2 }}>
-            {error ? (
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }} accessibilityLiveRegion="polite">
+          <Txt variant="small" tone="muted" style={{ flexShrink: 1 }}>
+            {error ? "This time isn't available right now. Showing live levels." : timeline ? PLAIN[value] : 'Loading…'}
+          </Txt>
+          {timeline && !error && (
+            <InfoButton label="How this is worked out" align="left">
+              <Txt variant="h4">{timeline.label}</Txt>
               <Txt variant="small" tone="muted">
-                Stored history is unavailable right now, so this time can't be shown. Showing live levels.
+                {timeline.why}
               </Txt>
-            ) : timeline ? (
-              <>
-                <Txt variant="bodyStrong">{timeline.label}</Txt>
-                <Txt variant="small" tone="muted">
-                  Why: {timeline.why}
-                </Txt>
-              </>
-            ) : (
-              <Txt variant="small" tone="muted">
-                Loading…
-              </Txt>
-            )}
-          </View>
+            </InfoButton>
+          )}
         </View>
       )}
     </View>

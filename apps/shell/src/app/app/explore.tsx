@@ -14,6 +14,8 @@ export default function ExploreRoute() {
       onOpenDetails={(aid) => router.navigate({ pathname: '/app/attraction/[id]', params: { id: aid } })}
       listenIds={player.stops.map((s) => s.attractionId)}
       onListen={(aid) => player.listenTo(aid)}
+      onOpenAudio={() => router.navigate('/app/audio')}
+      onBookPass={(aid) => router.navigate({ pathname: '/app/pass', params: { attraction: aid } })}
     />
   );
 }

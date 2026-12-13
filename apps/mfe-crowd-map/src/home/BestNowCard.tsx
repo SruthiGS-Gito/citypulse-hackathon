@@ -4,11 +4,10 @@ import { Pressable, View } from 'react-native';
 import {
   Button,
   COMPOUND,
-  CoverPhoto,
   CrowdBadge,
   DirectionsButton,
   GlassCard,
-  Illustration,
+  PhotoFrame,
   space,
   Txt,
   useBreakpoint,
@@ -48,20 +47,17 @@ export function BestNowCard({
   const level = levelOf(a);
   const walk = walkLabel(walkMinutes(COMPOUND, a.location));
   // fixed ratio: 4:3 beside the text on a laptop, 16:9 above it on a phone
-  const image = photo ? (
-    <CoverPhoto photo={photo} height="100%" />
-  ) : (
-    <Illustration category={a.category} height="100%" label={`Illustration for ${a.name}. No verified photo yet.`} />
-  );
+  const image = <PhotoFrame photo={photo} category={a.category} name={a.name} ratio={isLaptop ? 'photo' : 'wide'} />;
 
   return (
     <View style={{ gap: space[2] }}>
-      <GlassCard padded={false} style={{ overflow: 'hidden', flexDirection: isLaptop ? 'row' : 'column' }}>
+      <GlassCard padded={false} style={{ overflow: 'hidden', flexDirection: isLaptop ? 'row' : 'column', flex: 1 }}>
         <Pressable
           accessibilityRole="button"
           accessibilityLabel={`Open ${a.name} details`}
           onPress={() => onOpen(a.id)}
-          style={{ flex: isLaptop ? 5 : undefined, alignSelf: isLaptop ? 'center' : 'stretch', aspectRatio: isLaptop ? 4 / 3 : 16 / 9 }}
+          {...({ dataSet: { nounderline: 'true' } } as object)}
+          style={{ flex: isLaptop ? 5 : undefined, alignSelf: isLaptop ? 'center' : 'stretch' }}
         >
           {image}
         </Pressable>
@@ -126,7 +122,7 @@ function DemoLink({ run }: { run: () => Promise<unknown> }) {
     }
   };
   const text: Record<typeof state, ReactNode> = {
-    idle: 'See how it works (simulated demo)',
+    idle: 'Try demo data',
     busy: 'Starting the simulated demo…',
     done: 'Simulated demo started: levels appear in a few seconds',
     error: "Couldn't start the demo. Is the BFF running?",
@@ -134,7 +130,7 @@ function DemoLink({ run }: { run: () => Promise<unknown> }) {
   return (
     <Pressable
       accessibilityRole="link"
-      accessibilityLabel="See how it works: runs a simulated demo with made-up gate scans"
+      accessibilityLabel="Try demo data: runs a demo with simulated gate scans"
       accessibilityState={{ busy: state === 'busy', disabled: state === 'busy' || state === 'done' }}
       disabled={state === 'busy' || state === 'done'}
       onPress={go}

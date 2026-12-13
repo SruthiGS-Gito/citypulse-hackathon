@@ -97,7 +97,21 @@ Each phase ends with typecheck, web build and existing tests green.
   Segmented / IconButton / Tooltip / Popover / InfoButton / StatusWord. Icon rail sidebar, icon top bar,
   avatar menu with Demo tools, Demo data chip + popover, next-stop button, footer on every page,
   status words Quiet / Busy / Packed. Typecheck + web build pass.
-- Next: Phase 2 landing (photo carousel).
+- Phase 2 landing: DONE. Full-screen carousel of one landscape cover per place (crossfade 5 s,
+  pauses on hover / pause button / reduced motion; dots + arrow keys), gradient, one headline, one
+  subline, one "Get started" button (guest), Help + theme icons, slim footer, credit bottom-right.
+  Verified in headless Chrome: advances after 5 s, stays put when paused. Public pages: icon header,
+  slim footer, selectable reading text.
+- Phase 3 Home + Explore: DONE. Home = greeting, Best right now, row of 3 place cards (PhotoFrame
+  4:3 + corner credit, name, status word, walk), compact map; Browse by style below the fold
+  (segmented tags). Explore = search, equal-width type + time controls, style segments, map with
+  click-safe pins (labels never take clicks, 44 px hit ring), pixel clustering (tap zooms in, off
+  from zoom 17), names on hover / selection / zoom 16+; selected place in a 360 px side panel
+  (laptop) or bottom sheet (phone) with Listen (+ chevron to Audio), Directions, Book pass, details
+  behind (i); unverified places as a centred 2-column card grid with Directions. Mini player: X
+  close, play/pause, next, expand chevron. TimeSelector is now one segmented bar; forecast method
+  behind (i). Verified in headless Chrome (cluster -> zoom -> Napier selected, phone sheet).
+- Next: Phase 4 CrowdPulse.
 
 ## Next
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report

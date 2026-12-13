@@ -1,35 +1,30 @@
-import { useState } from 'react';
-import { QrCode, Ticket } from 'lucide-react-native';
+import { Ticket } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, View } from 'react-native';
+import { View } from 'react-native';
 import {
   crowdRank,
   EmptyState,
   ErrorState,
+  Grid,
   LoadingSkeleton,
+  Page,
   PrimaryAction,
-  SimulatedChip,
   space,
   toKmFromCompound,
   Txt,
+  useAttractionsAt,
   useBreakpoint,
   usePrimaryActionClearance,
   useTheme,
   type Attraction,
   type Photo,
-  TimeSelector,
-  useAttractionsAt,
-  type TimeChoice,
-  Page,
 } from '@citypulse/shared';
 import { BestNowCard } from './home/BestNowCard';
-import { greeting, homePicks } from './home/homePicks';
-import { HomeTiles, type TileActions } from './home/HomeTiles';
-import { MapPreview } from './home/MapPreview';
-import { PhotoCredits } from './home/PhotoCredits';
-import { PlaceRow } from './home/PlaceRow';
 import { BrowseByStyle } from './home/BrowseByStyle';
-import { QuieterNotice, useQuieterSlot } from './home/QuieterNotice';
+import { greeting, homePicks } from './home/homePicks';
+import type { TileActions } from './home/HomeTiles';
+import { MapPreview } from './home/MapPreview';
+import { PlaceCard } from './home/PlaceCard';
 import { levelOf } from './map/SchematicMap';
 
 export interface HomeScreenProps extends TileActions {
@@ -69,23 +64,19 @@ export function photoOfDay(photos: Photo[], now = Date.now()): Photo | undefined
   return photos.length ? photos[Math.floor(now / 86_400_000) % photos.length] : undefined;
 }
 
-export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, nextPass, photos = [], ...tiles }: HomeScreenProps) {
+export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, photos = [], ...tiles }: HomeScreenProps) {
   const { colors } = useTheme();
   const { isWide, isLaptop } = useBreakpoint();
   const actionClearance = usePrimaryActionClearance();
-  const [when, setWhen] = useState<TimeChoice>('now');
-  const [styleTag, setStyleTag] = useState<string | null>(null);
-  const { places: attractions, timeline, timelineError } = useAttractionsAt(when);
+  const { places: attractions } = useAttractionsAt('now');
   // first photo of each place is its cover
   const photoById = Object.fromEntries([...photos].reverse().map((p) => [p.attractionId, p]));
   const picks = attractions.status === 'success' ? homePicks(attractions.data, photoById) : undefined;
-  // the quieter-slot notice is about right now, so it only uses live data
-  const quieter = useQuieterSlot(when === 'now' && attractions.status === 'success' ? attractions.data : undefined);
   const best = picks?.best;
 
   let body: ReactNode;
   if (attractions.status === 'loading') {
-    body = <LoadingSkeleton blocks={[260, 200]} />;
+    body = <LoadingSkeleton blocks={[320, 240]} />;
   } else if (attractions.status === 'error') {
     body = (
       <ErrorState
@@ -98,80 +89,51 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, nextPass, 
     body = <EmptyState title="No places to suggest" message="No attraction within a 5 km walk was returned." />;
   } else {
     const card = (
-      <BestNowCard
-        a={best}
-        photo={photoById[best.id]}
-        skip={picks.skip}
-        noData={picks.noData}
-        onOpen={onOpenAttraction}
-        onGetEntry={onGetEntry}
-        onRunDemo={onRunDemo}
-      />
+      <BestNowCard a={best} photo={photoById[best.id]} skip={picks.skip} noData={picks.noData} onOpen={onOpenAttraction} onGetEntry={onGetEntry} onRunDemo={onRunDemo} />
     );
     const mapItems = [best, ...(picks.skip ? [picks.skip] : []), ...picks.more];
-    const map = (
-      <MapPreview items={mapItems} noData={picks.noData} onOpen={onOpenAttraction} onOpenMap={tiles.onOpenExplore} height={isWide ? 226 : 210} />
+    const map = <MapPreview items={mapItems} noData={picks.noData} onOpen={onOpenAttraction} onOpenMap={tiles.onOpenExplore} height={isWide ? 280 : 220} />;
+    const three = (
+      <View style={{ gap: space[3] }}>
+        <Txt variant="h2" accessibilityRole="header">
+          Also nearby
+        </Txt>
+        <Grid min={isWide ? 320 : 260}>
+          {picks.more.slice(0, 3).map((a) => (
+            <PlaceCard key={a.id} a={a} photo={photoById[a.id]} onOpen={onOpenAttraction} showStatus={!picks.noData} />
+          ))}
+        </Grid>
+      </View>
     );
     body = (
-      <View style={{ gap: space[5] }}>
+      <>
         {isWide ? (
-          <View style={{ flexDirection: 'row', gap: space[5], alignItems: 'flex-start' }}>
-            <View style={{ flex: 8, minWidth: 0 }}>{card}</View>
-            <View style={{ flex: 4, minWidth: 0 }}>{map}</View>
+          <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'stretch' }}>
+            <View style={{ flex: 2, minWidth: 0 }}>{card}</View>
+            <View style={{ flex: 1, minWidth: 0 }}>{map}</View>
           </View>
         ) : (
           card
         )}
-        {quieter && <QuieterNotice slot={quieter} onOpen={onOpenAttraction} />}
-        <PlaceRow items={picks.more} photos={photos} onOpen={onOpenAttraction} scroll={!isWide} showStatus={!picks.noData} />
+        {three}
         {!isWide && map}
-        <BrowseByStyle
-          items={attractions.data}
-          photos={photos}
-          selected={styleTag}
-          onSelect={setStyleTag}
-          onOpen={onOpenAttraction}
-          scroll={!isWide}
-          showStatus={!picks.noData}
-        />
-      </View>
+        <BrowseByStyle items={attractions.data} photos={photos} onOpen={onOpenAttraction} showStatus={!picks.noData} />
+      </>
     );
   }
 
   return (
     <View style={{ flex: 1 }}>
-      <Page gap={space[5]} clearance={actionClearance}>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[3] }}>
-          <View style={{ gap: space[1], flexShrink: 1 }}>
-            <Txt variant="h4" tone="muted">
-              {greeting()}
-            </Txt>
-            <Txt variant="display" accessibilityRole="header">
-              Where should we go right now?
-            </Txt>
-          </View>
-          {nextPass && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel={`Show my QR: ${nextPass.label}`}
-              onPress={nextPass.onShow}
-              style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 44, paddingHorizontal: space[3], borderRadius: 999, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass }}
-            >
-              <QrCode size={18} color={colors.accent} aria-hidden />
-              <Txt variant="bodyStrong">Show my QR</Txt>
-              <Txt variant="small" tone="muted">
-                {nextPass.label}
-              </Txt>
-            </Pressable>
-          )}
+      <Page gap={space[8]} clearance={isLaptop ? 0 : actionClearance}>
+        <View style={{ gap: space[1] }}>
+          <Txt variant="h4" tone="muted">
+            {greeting()}
+          </Txt>
+          <Txt variant="display" accessibilityRole="header" aria-level={1}>
+            Where should we go right now?
+          </Txt>
         </View>
-        <TimeSelector value={when} onChange={setWhen} timeline={timeline} error={timelineError} />
         {body}
-        <HomeTiles {...tiles} />
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
-          <SimulatedChip freshness="Crowd levels come from simulated gate scans" />
-          <PhotoCredits photos={photos} />
-        </View>
       </Page>
       {/* Phone: the one primary action floats at the bottom. Laptop: it sits inside the Best card. */}
       {!isLaptop && best && (

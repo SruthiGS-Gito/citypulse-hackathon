@@ -50,6 +50,18 @@ blocks in `packages/shared/ui/` (`Page`, `Grid`, `TextBlock`, `Segmented`, `Icon
 - "Your next stop": round ticket button bottom-right of the content area (always above the mini
   player); tap opens a small card, tap again closes it.
 
+## Landing (Phase 2)
+- Full-screen carousel, one landscape cover per place, crossfade every 5 s; pauses on hover, on the
+  pause button, and under reduced motion. Dots and arrow keys. One headline, one subline, one
+  "Get started" button (guest). Credit caption bottom-right, linked to the Commons file page.
+
+## Home and Explore (Phase 3)
+- Home above the fold: greeting, Best right now, map preview, row of 3 place cards. Browse by style below.
+- Map pins: dot + icon is the only click target (44 px ring); labels are `pointer-events: none`
+  and show on hover, selection, or zoom 16+. Pins closer than 44 px cluster into a count bubble
+  (tap zooms in); no clustering from zoom 17. The selected place never hides in a cluster.
+- Selected place: 360 px side panel on laptop, bottom sheet on phone; buttons wrap.
+
 ---
 
 # Earlier design notes (superseded where they conflict with the rules above)

@@ -101,6 +101,8 @@ interface PlayerCtx {
   playWalk: (from?: number) => void;
   listenTo: (attractionId: string) => boolean;
   toggle: () => void;
+  /** stop playback and hide the mini player */
+  close: () => void;
   next: () => void;
   prev: () => void;
   seek: (i: number) => void;
@@ -186,6 +188,11 @@ export function AudioPlayerProvider({ children, photos = [] }: { children: React
       setActive(true);
       if (rd.playing) rd.pause();
       else rd.play();
+    },
+    close: () => {
+      if (rd.playing) rd.pause();
+      setExpanded(false);
+      setActive(false);
     },
     next: () => safeIndex + 1 < stops.length && go(safeIndex + 1),
     prev: () => (safeIndex > 0 ? go(safeIndex - 1) : rd.seek(0)),

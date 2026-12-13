@@ -218,3 +218,44 @@ export function PhotoViewer({ photos, start, name, onClose }: { photos: Photo[];
     </Modal>
   );
 }
+
+/**
+ * A card image (DESIGN.md): fixed ratio (4:3 cards, 16:9 heroes), cover fit, lazy, alt text, a
+ * muted placeholder while it loads, and a small "Photo: Author, licence" caption in the corner.
+ * The full, linked credit list is on the About page. No photo: a labelled illustration, no caption.
+ */
+export function PhotoFrame({
+  photo,
+  category,
+  name,
+  ratio = 'photo',
+  caption = true,
+  rounded = 0,
+}: {
+  photo?: Photo;
+  category: string;
+  name: string;
+  ratio?: keyof typeof aspect;
+  caption?: boolean;
+  rounded?: number;
+}) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ width: '100%', aspectRatio: aspect[ratio], overflow: 'hidden', borderRadius: rounded, backgroundColor: colors.surfaceMuted }}>
+      {photo ? (
+        <>
+          <CoverPhoto photo={photo} height="100%" />
+          {caption && (
+            <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0, maxWidth: '100%', paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: 'rgba(7,14,32,0.62)' }}>
+              <Txt variant="caption" numberOfLines={1} color="#F1F5F9" accessibilityLabel={`Photo: ${photo.author}, ${photo.licence}`}>
+                Photo: {photo.author}, {photo.licence}
+              </Txt>
+            </View>
+          )}
+        </>
+      ) : (
+        <Illustration category={category} height="100%" label={`Illustration for ${name}. No verified photo yet.`} />
+      )}
+    </View>
+  );
+}

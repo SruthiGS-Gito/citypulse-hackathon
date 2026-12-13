@@ -95,10 +95,10 @@ export default function Landing() {
           <Svg width="100%" height="100%" preserveAspectRatio="none">
             <Defs>
               <LinearGradient id="landing-shade" x1="0" y1="0" x2="0" y2="1">
-                <Stop offset="0" stopColor="#070E20" stopOpacity="0.55" />
-                <Stop offset="0.35" stopColor="#070E20" stopOpacity="0.25" />
-                <Stop offset="0.65" stopColor="#070E20" stopOpacity="0.6" />
-                <Stop offset="1" stopColor="#070E20" stopOpacity="0.92" />
+                <Stop offset="0" stopColor="#070E20" stopOpacity="0.6" />
+                <Stop offset="0.3" stopColor="#070E20" stopOpacity="0.35" />
+                <Stop offset="0.55" stopColor="#070E20" stopOpacity="0.72" />
+                <Stop offset="1" stopColor="#070E20" stopOpacity="0.95" />
               </LinearGradient>
             </Defs>
             <Rect x="0" y="0" width="100%" height="100%" fill="url(#landing-shade)" />

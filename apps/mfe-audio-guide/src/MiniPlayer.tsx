@@ -1,4 +1,4 @@
-import { ChevronDown, Info, ListMusic, SkipBack, SkipForward } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Info, ListMusic, SkipBack, SkipForward, X } from 'lucide-react-native';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import { elevation, radius, space, touch, Txt, useBreakpoint, useTheme, PhotoCredit 
 } from '@citypulse/shared';
@@ -27,9 +27,11 @@ export function MiniPlayer() {
       <View
         accessibilityLabel="Audio player"
         style={{
-          marginHorizontal: space[2],
+          width: '100%',
+          maxWidth: 720,
+          alignSelf: 'center',
           marginBottom: space[2],
-          borderRadius: radius.xl,
+          borderRadius: radius.card,
           borderWidth: 1,
           borderColor: colors.border,
           backgroundColor: colors.surface,
@@ -40,15 +42,18 @@ export function MiniPlayer() {
         <View style={{ height: 3, backgroundColor: colors.surfaceMuted }} accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: 100, now: Math.round(frac * 100) }}>
           <View style={{ height: 3, width: `${frac * 100}%`, backgroundColor: colors.primary }} />
         </View>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[2] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], paddingVertical: space[1], paddingHorizontal: space[2] }}>
+          <IconButton label="Close player" onPress={p.close}>
+            <X size={20} color={colors.textMuted} aria-hidden />
+          </IconButton>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Open player: stop ${p.stop.order}, ${p.stop.title}`}
             onPress={() => p.setExpanded(true)}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: touch.min }}
           >
-            <View style={{ width: 48, height: 48, borderRadius: radius.md, overflow: 'hidden' }}>
-              <StopCover attractionId={p.stop.attractionId} photos={p.photos} size={48} />
+            <View style={{ width: 40, height: 40, borderRadius: radius.md, overflow: 'hidden' }}>
+              <StopCover attractionId={p.stop.attractionId} photos={p.photos} size={40} />
             </View>
             <View style={{ flex: 1, minWidth: 0 }}>
               <Txt variant="bodyStrong" numberOfLines={1}>
@@ -62,6 +67,9 @@ export function MiniPlayer() {
           <PlayButton playing={p.playing} onPress={p.toggle} size={44} />
           <IconButton label="Next stop" onPress={p.next} disabled={p.index + 1 >= p.stops.length}>
             <SkipForward size={22} color={colors.text} aria-hidden />
+          </IconButton>
+          <IconButton label="Expand player" onPress={() => p.setExpanded(true)}>
+            <ChevronUp size={22} color={colors.text} aria-hidden />
           </IconButton>
         </View>
       </View>

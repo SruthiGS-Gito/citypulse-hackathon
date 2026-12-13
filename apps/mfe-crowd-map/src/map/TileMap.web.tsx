@@ -11,7 +11,7 @@
 import L from 'leaflet';
 import 'leaflet/dist/leaflet.css';
 import { LocateFixed, Minus, Plus } from 'lucide-react-native';
-import { useEffect, useRef, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Pressable, View } from 'react-native';
 import { crowdRank, crowdStyle, radius, space, Txt, useTheme, type Attraction, type CrowdLevel } from '@citypulse/shared';
 import { levelOf } from './SchematicMap';
@@ -90,7 +90,18 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
     };
   }, [interactive]);
 
-  // markers: rebuilt when data, selection or theme change
+  // markers: rebuilt when data, selection, theme or zoom change (zoom re-clusters)
+  const [zoom, setZoom] = useState(13);
+  useEffect(() => {
+    const m = map.current;
+    if (!m) return;
+    const z = () => setZoom(m.getZoom());
+    m.on('zoomend', z);
+    return () => {
+      m.off('zoomend', z);
+    };
+  }, []);
+
   useEffect(() => {
     const m = map.current;
     const g = layer.current;
@@ -99,25 +110,53 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
     // first view: walkable places only (day trips like Koyikkal would zoom the city out)
     const near = items.filter((a) => !a.dayTrip);
     const pts = (near.length ? near : items).map((a) => [a.location.lat, a.location.lng] as [number, number]);
+    if (!fitted.current && pts.length) {
+      m.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15, animate: false });
+      fitted.current = true;
+    }
     if (route && route.length > 1) {
       const byId = new Map(items.map((a) => [a.id, a]));
       const line = route.map((id) => byId.get(id)).filter((a): a is Attraction => !!a).map((a) => [a.location.lat, a.location.lng] as [number, number]);
       if (line.length > 1) L.polyline(line, { color: colors.accent, weight: 4, dashArray: '1 9', lineCap: 'round', interactive: false }).addTo(g);
     }
-    items.forEach((a) => {
+    const highZoom = m.getZoom() >= LABEL_ZOOM;
+    const groups = interactive ? cluster(m, items, selectedId) : items.map((a) => [a]);
+    groups.forEach((grp) => {
+      if (grp.length > 1) {
+        // cluster: count bubble; tap zooms in until the pins separate
+        const lat = grp.reduce((t, a) => t + a.location.lat, 0) / grp.length;
+        const lng = grp.reduce((t, a) => t + a.location.lng, 0) / grp.length;
+        const names = grp.map((a) => a.name).join(', ');
+        const html = `<div class="cp-pin"><span class="cp-cluster" style="background:${colors.surface};border-color:${colors.text};color:${colors.text}">${grp.length}</span></div>`;
+        const mk = L.marker([lat, lng], {
+          icon: L.divIcon({ html, className: 'cp-icon', iconSize: [0, 0], iconAnchor: [0, 0] }),
+          keyboard: interactive,
+          title: `${grp.length} places: ${names}. Zoom in`,
+          alt: `${grp.length} places: ${names}. Zoom in`,
+          zIndexOffset: 500,
+        });
+        mk.on('click', () => {
+          const b = L.latLngBounds(grp.map((a) => [a.location.lat, a.location.lng] as [number, number]));
+          m.flyToBounds(b, { padding: [80, 80], maxZoom: Math.min(18, m.getZoom() + 3), duration: 0.4 });
+        });
+        mk.addTo(g);
+        return;
+      }
+      const a = grp[0];
       const level = levelOf(a);
       const c = crowdStyle(level);
-      const word = wordFor?.(level) ?? c.short;
+      const word = wordFor?.(level) ?? c.word;
       const sel = a.id === selectedId;
       const fill = c.fill[name];
       const badge = c.badge[name];
       const prio = sel ? 9 : level ? crowdRank[level] : 0;
+      const showLabel = sel || highZoom || !interactive;
       const html = `
-        <div class="cp-pin${sel ? ' cp-sel' : ''}" data-prio="${prio}">
-          <span class="cp-dot" style="background:${fill.solid};border-color:${sel ? colors.accent : colors.text}">${svg(c.icon, fill.on, sel ? 16 : 13)}</span>
-          <span class="cp-label" style="background:${colors.glassStrong};border-color:${sel ? colors.accent : colors.glassBorder};color:${colors.text}">
+        <div class="cp-pin${sel ? ' cp-sel' : ''}${showLabel ? ' cp-show' : ''}" data-prio="${prio}">
+          <span class="cp-dot" style="background:${fill.solid};border-color:${sel ? colors.accent : colors.surface}">${svg(c.icon, fill.on, sel ? 16 : 14)}</span>
+          <span class="cp-label" style="background:${colors.surface};border-color:${sel ? colors.accent : colors.border};color:${colors.text}">
             <b>${esc(shortName(a.name))}</b>
-            <span class="cp-word" style="color:${badge.text}">${svg(c.icon, badge.text, 11)}${esc(word)}</span>
+            ${word ? `<span class="cp-word" style="color:${badge.text}">${esc(word)}</span>` : ''}
           </span>
         </div>`;
       const icon = L.divIcon({ html, className: 'cp-icon', iconSize: [0, 0], iconAnchor: [0, 0] });
@@ -132,12 +171,8 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
       mk.on('click', () => onPress.current(a.id));
       mk.addTo(g);
     });
-    if (!fitted.current && pts.length) {
-      m.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15, animate: false });
-      fitted.current = true;
-    }
     requestAnimationFrame(() => declutter(m));
-  }, [items, selectedId, name, colors, wordFor, route, interactive]);
+  }, [items, selectedId, name, colors, wordFor, route, interactive, zoom]);
 
   // pan to a selected place if it is off-screen
   useEffect(() => {
@@ -202,6 +237,27 @@ function MapButton({ label, onPress, children, wide }: { label: string; onPress:
   );
 }
 
+/** Names show on hover, on the selected pin, and from this zoom on. */
+const LABEL_ZOOM = 16;
+/** Pins closer than this (px) are grouped; from CLUSTER_OFF_ZOOM on nothing is grouped. */
+const CLUSTER_PX = 44;
+const CLUSTER_OFF_ZOOM = 17;
+
+/** Greedy pixel clustering at the current zoom. The selected place is never hidden in a group. */
+function cluster(m: L.Map, items: Attraction[], selectedId?: string): Attraction[][] {
+  if (m.getZoom() >= CLUSTER_OFF_ZOOM) return items.map((a) => [a]);
+  const groups: { p: L.Point; items: Attraction[] }[] = [];
+  const sel = items.filter((a) => a.id === selectedId);
+  for (const a of items) {
+    if (a.id === selectedId) continue;
+    const p = m.latLngToLayerPoint([a.location.lat, a.location.lng]);
+    const near = groups.find((g) => g.p.distanceTo(p) < CLUSTER_PX);
+    if (near) near.items.push(a);
+    else groups.push({ p, items: [a] });
+  }
+  return [...groups.map((g) => g.items), ...sel.map((a) => [a])];
+}
+
 /** Hide labels that would overlap a higher-priority one (selected > High > Moderate > Low > none). */
 function declutter(m: L.Map) {
   const root = m.getContainer();
@@ -211,7 +267,7 @@ function declutter(m: L.Map) {
   const placed: DOMRect[] = [];
   for (const p of order) {
     const label = p.querySelector<HTMLElement>('.cp-label');
-    if (!label) continue;
+    if (!label || !p.classList.contains('cp-show')) continue;
     const r = label.getBoundingClientRect();
     const hit = placed.some((q) => r.left < q.right + 2 && r.right > q.left - 2 && r.top < q.bottom + 2 && r.bottom > q.top - 2);
     if (hit && !p.classList.contains('cp-sel')) p.classList.add('cp-hide');
@@ -226,11 +282,16 @@ const CSS = (dark: boolean) => `
 .leaflet-control-attribution a { color: #1D4ED8; }
 .cp-icon { background: none; border: none; }
 .cp-pin { position: relative; }
-.cp-dot { position: absolute; left: -13px; top: -13px; width: 26px; height: 26px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.35); cursor: pointer; }
-.cp-sel .cp-dot { left: -17px; top: -17px; width: 34px; height: 34px; border-width: 3px; }
-.cp-label { position: absolute; left: 18px; top: -18px; white-space: nowrap; display: flex; flex-direction: column; gap: 1px; padding: 3px 8px; border-radius: 8px; border: 1px solid; font-size: 11px; line-height: 14px; cursor: pointer; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
-.cp-sel .cp-label { left: 22px; }
-.cp-word { display: inline-flex; align-items: center; gap: 3px; font-weight: 600; }
-.cp-hide .cp-label { display: none; }
-.leaflet-marker-icon:focus-visible .cp-dot { outline: 3px solid ${dark ? '#67E8F9' : '#1D4ED8'}; outline-offset: 2px; }
+/* Only the dot is clickable; a 44 px invisible ring around it makes it easy to hit. */
+.cp-dot { position: absolute; left: -14px; top: -14px; width: 28px; height: 28px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; box-shadow: 0 1px 4px rgba(0,0,0,0.35); cursor: pointer; }
+.cp-dot::before { content: ''; position: absolute; left: -10px; top: -10px; right: -10px; bottom: -10px; border-radius: 50%; }
+.cp-sel .cp-dot { left: -18px; top: -18px; width: 36px; height: 36px; border-width: 3px; }
+.cp-cluster { position: absolute; left: -20px; top: -20px; width: 40px; height: 40px; border-radius: 50%; border: 2px solid; display: flex; align-items: center; justify-content: center; font-weight: 700; font-size: 14px; box-shadow: 0 2px 6px rgba(0,0,0,0.35); cursor: pointer; }
+/* Labels never take clicks, so they can't cover another pin. */
+.cp-label { pointer-events: none; position: absolute; left: 20px; top: -18px; white-space: nowrap; display: none; flex-direction: column; gap: 1px; padding: 4px 8px; border-radius: 8px; border: 1px solid; font-size: 12px; line-height: 16px; box-shadow: 0 1px 4px rgba(0,0,0,0.25); }
+.cp-show .cp-label, .leaflet-marker-icon:hover .cp-label, .leaflet-marker-icon:focus-visible .cp-label { display: flex; }
+.cp-sel .cp-label { left: 24px; }
+.cp-word { font-weight: 600; }
+.cp-hide:not(:hover) .cp-label { display: none; }
+.leaflet-marker-icon:focus-visible .cp-dot, .leaflet-marker-icon:focus-visible .cp-cluster { outline: 3px solid ${dark ? '#67E8F9' : '#1D4ED8'}; outline-offset: 2px; }
 `;
