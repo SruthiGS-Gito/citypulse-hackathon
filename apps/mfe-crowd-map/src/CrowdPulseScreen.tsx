@@ -32,6 +32,7 @@ import {
   type CrowdHistory,
   type CrowdLevel,
   type TimeChoice,
+  PageHeader,
 } from '@citypulse/shared';
 import { TREND_TEXT, TrendChart } from './charts/TrendChart';
 import { findCandidates } from './home/QuieterNotice';
@@ -168,10 +169,8 @@ export function CrowdPulseScreen({ initialId, onRunDemo }: { initialId?: string;
   }
 
   return (
-    <Page gap={space[6]}>
-      <Txt variant="display" accessibilityRole="header" aria-level={1}>
-        CrowdPulse
-      </Txt>
+    <Page>
+      <PageHeader title="CrowdPulse" subtitle="How busy each place is, now and later today" />
       {content}
     </Page>
   );

@@ -1,11 +1,10 @@
 import { Activity, CircleCheck, CircleX, Clock, Copy, WifiOff } from 'lucide-react-native';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import QRCode from 'react-qr-code';
 import {
   api,
   ApiError,
-  crowd,
   crowdNoData,
   istDay,
   istTime,
@@ -40,9 +39,15 @@ function baseState(pass: Pass, now: number): View_ {
 export function BoardingPass({
   pass,
   attractionName,
+  split = false,
+  aside,
 }: {
   pass: Pass;
   attractionName: string;
+  /** two columns (wide screens) */
+  split?: boolean;
+  /** shown under the details in the right column when split */
+  aside?: ReactNode;
 }) {
   const { colors, name } = useTheme();
   const now = useNow(1000);
@@ -94,11 +99,10 @@ export function BoardingPass({
   const entryOpens = Date.parse(pass.slotStart) - EARLY_ENTRY_MS;
   const tokenDead = qr !== null && expiresIn === 0;
 
-  const ok = crowd.green.badge[name];
   const off = crowdNoData.badge[name];
   const bad = { bg: colors.dangerSurface, text: colors.danger, border: colors.danger };
   const tone = {
-    valid: { label: 'Active', icon: CircleCheck, b: ok },
+    valid: { label: 'Active', icon: CircleCheck, b: off },
     used: { label: 'Used', icon: CircleCheck, b: off },
     expired: { label: 'Expired', icon: Clock, b: bad },
     cancelled: { label: 'Cancelled', icon: CircleX, b: bad },
@@ -124,17 +128,12 @@ export function BoardingPass({
         ? `Starts in ${fmtDuration(startsIn)}`
         : `Ends in ${fmtDuration(Date.parse(pass.slotEnd) - now)}`;
 
-  return (
-    <View
-      accessibilityLabel={`City pass for ${attractionName}, ${tone.label}`}
-      style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
-    >
-      {/* Top: status and the QR */}
+  const top = (
       <View style={{ padding: space[6], gap: space[4], alignItems: 'center' }}>
         <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-            <Activity size={18} color={colors.accent} aria-hidden />
-            <Txt variant="small" color={colors.accent} style={{ letterSpacing: 2, fontWeight: '700' }}>
+            <Activity size={18} color={colors.textMuted} aria-hidden />
+            <Txt variant="small" tone="muted" style={{ letterSpacing: 2, fontWeight: '700' }}>
               CITYPASS
             </Txt>
           </View>
@@ -182,15 +181,8 @@ export function BoardingPass({
           </Txt>
         )}
       </View>
-
-      {/* Perforation */}
-      <View aria-hidden style={{ height: 24, justifyContent: 'center' }}>
-        <View style={{ marginHorizontal: space[4], borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.border }} />
-        <View style={{ position: 'absolute', left: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
-        <View style={{ position: 'absolute', right: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
-      </View>
-
-      {/* Stub: place, slot, countdown */}
+  );
+  const details = (
       <View style={{ padding: space[6], paddingTop: space[4], gap: space[1] }}>
         <Txt variant="h3" accessibilityRole="header">
           {attractionName}
@@ -200,8 +192,8 @@ export function BoardingPass({
         </Txt>
         {countdown && (
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], marginTop: space[2] }}>
-            <Clock size={16} color={colors.accent} aria-hidden />
-            <Txt variant="bodyStrong" color={colors.accent}>
+            <Clock size={16} color={colors.text} aria-hidden />
+            <Txt variant="bodyStrong">
               {countdown}
             </Txt>
           </View>
@@ -225,6 +217,36 @@ export function BoardingPass({
           )}
         </View>
       </View>
+  );
+  const shell = { borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface } as const;
+
+  // Wide screens: the ticket (status, QR, refresh countdown) on the left; place, slot, starts-in,
+  // code and Copy on the right, with `aside` (e.g. "Book another time") under them.
+  if (split) {
+    return (
+      <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }}>
+        <View accessibilityLabel={`City pass for ${attractionName}, ${tone.label}`} style={[shell, { width: 320 }]}>
+          {top}
+        </View>
+        <View style={{ flex: 1, minWidth: 0, gap: space[4] }}>
+          <View style={shell}>{details}</View>
+          {aside}
+        </View>
+      </View>
+    );
+  }
+
+  return (
+    <View accessibilityLabel={`City pass for ${attractionName}, ${tone.label}`} style={shell}>
+      {top}
+      {/* Perforation */}
+      <View aria-hidden style={{ height: 24, justifyContent: 'center' }}>
+        <View style={{ marginHorizontal: space[4], borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.border }} />
+        <View style={{ position: 'absolute', left: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
+        <View style={{ position: 'absolute', right: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
+      </View>
+
+      {details}
     </View>
   );
 }

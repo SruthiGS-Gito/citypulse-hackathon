@@ -37,6 +37,8 @@ import {
   hasTag,
   matchesQuery,
   elevation,
+  PageHeader,
+  SectionTitle,
 } from '@citypulse/shared';
 import { PlaceCard } from './home/PlaceCard';
 import { levelOf } from './map/SchematicMap';
@@ -181,9 +183,7 @@ export function ExploreScreen({
             <View style={{ alignItems: 'center', gap: space[1] }}>
               <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
                 <MapPinOff size={18} color={colors.textMuted} aria-hidden />
-                <Txt variant="h2" accessibilityRole="header">
-                  Not on the map
-                </Txt>
+                <SectionTitle>Not on the map</SectionTitle>
               </View>
               <Txt variant="small" tone="muted" style={{ textAlign: 'center' }}>
                 Their location isn&apos;t verified yet, so we don&apos;t guess a pin.
@@ -203,10 +203,8 @@ export function ExploreScreen({
   }
 
   return (
-    <Page gap={space[6]}>
-      <Txt variant="display" accessibilityRole="header" aria-level={1}>
-        Explore
-      </Txt>
+    <Page>
+      <PageHeader title="Explore" subtitle="Find a place on the map and see how busy it is" />
       {content}
     </Page>
   );

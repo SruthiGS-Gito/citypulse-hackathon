@@ -50,11 +50,11 @@ export function Disclosure({
           paddingVertical: space[2],
           borderRadius: radius.control,
           borderWidth: 1,
-          borderColor: focused ? colors.accent : colors.borderStrong,
+          borderColor: colors.border,
           backgroundColor: pressed ? colors.accentSoft : colors.surfaceMuted,
         })}
       >
-        <Icon size={20} color={colors.accent} aria-hidden />
+        <Icon size={20} color={colors.textMuted} aria-hidden />
         <View style={{ flexShrink: 1 }}>
           <Txt variant="bodyStrong">{title}</Txt>
           {hint ? (

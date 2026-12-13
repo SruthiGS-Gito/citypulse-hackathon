@@ -39,10 +39,12 @@ export interface HomePicks {
 
 export function homePicks(items: Attraction[], photos: Record<string, Photo>): HomePicks {
   const pool = items.filter(recommendable);
-  const live = pool
-    .filter((a) => levelOf(a) !== null)
-    .sort((a, b) => crowdRank[levelOf(a)!] - crowdRank[levelOf(b)!] || (a.ratio ?? 0) - (b.ratio ?? 0));
-  const best = live[0] ?? pickTop(pool, photos, 1)[0];
+  const byQuietest = (a: Attraction, b: Attraction) => crowdRank[levelOf(a)!] - crowdRank[levelOf(b)!] || (a.ratio ?? 0) - (b.ratio ?? 0);
+  const live = pool.filter((a) => levelOf(a) !== null).sort(byQuietest);
+  // the hero always shows the place's own photo: pick only from places that have one, if any do
+  const withPhoto = pool.filter((a) => !!photos[a.id]);
+  const heroPool = withPhoto.length ? withPhoto : pool;
+  const best = heroPool.filter((a) => levelOf(a) !== null).sort(byQuietest)[0] ?? pickTop(heroPool, photos, 1)[0];
   const skip = live
     .filter((a) => a.id !== best?.id && (levelOf(a) === 'amber' || levelOf(a) === 'red'))
     .sort((a, b) => crowdRank[levelOf(b)!] - crowdRank[levelOf(a)!] || (b.ratio ?? 0) - (a.ratio ?? 0))[0];

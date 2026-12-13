@@ -19,10 +19,12 @@ import {
   upcomingSlots,
   usePolling,
   useRequest,
+  useBreakpoint,
   useTheme,
   type Attraction,
   type Pass,
   type RequestState,
+  PageHeader,
 } from '@citypulse/shared';
 import { BoardingPass } from './BoardingPass';
 import { PlacePicker } from './PlacePicker';
@@ -40,6 +42,7 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
   const attractions = useRequest((s) => api.attractions(s), []);
   const passes = usePolling((s) => api.myPasses(s), 5000, []);
   const [selected, setSelected] = useState<string | null>(null);
+  const split = useBreakpoint().isLaptop; // 768 px and up: two columns
 
   const names = new Map(attractions.status === 'success' ? attractions.data.map((a) => [a.id, a.name]) : []);
   const myPasses: Pass[] = passes.status === 'success' ? passes.data : [];
@@ -59,38 +62,50 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
   );
 
   return (
-    <View style={{ gap: space[6], width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-        <Txt variant="display" accessibilityRole="header" aria-level={1}>
-          Pass
-        </Txt>
-        <InfoButton label="How your pass works" align="right">
-          <Txt variant="small">One-hour slot. The gate opens 15 minutes before it starts.</Txt>
-          <Txt variant="small">The QR code is signed, works once, and refreshes every 30 seconds, so a screenshot stops working.</Txt>
-          <Txt variant="small">Linked to a random id on this device, not your name. Demo payment only: no card details are asked for.</Txt>
-        </InfoButton>
-      </View>
+    <View style={{ gap: space[6], width: '100%', maxWidth: split && current ? 960 : 560, alignSelf: 'center' }}>
+      <PageHeader
+        title="Pass"
+        subtitle="Timed entry with a QR code"
+        action={
+          <InfoButton label="How your pass works" align="right">
+            <Txt variant="small">One-hour slot. The gate opens 15 minutes before it starts.</Txt>
+            <Txt variant="small">The QR code is signed, works once, and refreshes every 30 seconds, so a screenshot stops working.</Txt>
+            <Txt variant="small">Linked to a random id on this device, not your name. Demo payment only: no card details are asked for.</Txt>
+          </InfoButton>
+        }
+      />
 
       {passes.status === 'loading' && <LoadingSkeleton blocks={[460]} />}
       {passes.status === 'error' && <ErrorState title="Can't load your passes" message="The CityPulse server didn't respond." onRetry={passes.reload} />}
 
       {current ? (
-        <>
-          <BoardingPass pass={current} attractionName={names.get(current.attractionId) ?? current.attractionId} />
-          {others.length > 0 && (
-            <View style={{ gap: space[2] }}>
-              <Txt variant="h3" accessibilityRole="header">
-                Your other passes
-              </Txt>
-              {others.map((p) => (
-                <PassRow key={p.passId} pass={p} name={names.get(p.attractionId) ?? p.attractionId} onPress={() => setSelected(p.passId)} />
-              ))}
-            </View>
-          )}
-          <Disclosure title="Book another time" hint="Place, time, demo payment">
-            {booking}
-          </Disclosure>
-        </>
+        (() => {
+          const extras = (
+            <>
+              {others.length > 0 && (
+                <View style={{ gap: space[2] }}>
+                  <Txt variant="h3" accessibilityRole="header">
+                    Your other passes
+                  </Txt>
+                  {others.slice(0, split ? 3 : 6).map((p) => (
+                    <PassRow key={p.passId} pass={p} name={names.get(p.attractionId) ?? p.attractionId} onPress={() => setSelected(p.passId)} />
+                  ))}
+                </View>
+              )}
+              <Disclosure title="Book another time" hint="Place, time, demo payment">
+                {booking}
+              </Disclosure>
+            </>
+          );
+          return split ? (
+            <BoardingPass split pass={current} attractionName={names.get(current.attractionId) ?? current.attractionId} aside={extras} />
+          ) : (
+            <>
+              <BoardingPass pass={current} attractionName={names.get(current.attractionId) ?? current.attractionId} />
+              {extras}
+            </>
+          );
+        })()
       ) : (
         passes.status === 'success' && booking
       )}
@@ -138,8 +153,8 @@ function Step({ n, title, id, children, top }: { n: number; title: string; id: s
   return (
     <View style={{ gap: space[3], position: 'relative', zIndex: top ? 30 : 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <View aria-hidden style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft }}>
-          <Txt variant="bodyStrong" color={colors.accent}>
+        <View aria-hidden style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted }}>
+          <Txt variant="bodyStrong">
             {n}
           </Txt>
         </View>

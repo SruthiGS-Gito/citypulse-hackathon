@@ -173,12 +173,17 @@ class Walk(BaseModel):
     version: int
 
 
+SERVABLE_TEXT = frozenset({"HUMAN_REVIEWED", "MACHINE_TRANSLATED"})
+
+
 def _stop_view(doc: dict, lang: str) -> AudioStop:
-    """Use the requested language only if HUMAN_REVIEWED; otherwise fall back to English."""
+    """Use the requested language if it has text that is HUMAN_REVIEWED or MACHINE_TRANSLATED
+    (the latter keeps its status so the app labels it "machine translated, needs review");
+    otherwise fall back to English and say so in fallbackFrom."""
     content = doc["content"]
     chosen, fallback = lang, None
     entry = content.get(lang)
-    if lang != "en" and (not entry or entry.get("textStatus") != "HUMAN_REVIEWED"):
+    if lang != "en" and (not entry or entry.get("textStatus") not in SERVABLE_TEXT):
         chosen, fallback, entry = "en", lang, content["en"]
     lng, lat = doc["location"]["coordinates"]
     audio = entry.get("audio") or {}

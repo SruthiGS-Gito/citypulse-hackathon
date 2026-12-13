@@ -19,6 +19,8 @@ import {
   useTheme,
   walkMinutes,
   type Walk,
+  PageHeader,
+  SectionTitle,
 } from '@citypulse/shared';
 import { AudioCard, MAROON, MaroonFill, MaroonPlay, StopCover } from './parts';
 import { fmtTime, useAudioPlayer, WALK_ID, type WalkSource } from './player';
@@ -125,10 +127,8 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
   const w = summarise(WALK_ID, p.title, p.stops);
 
   return (
-    <Page gap={space[8]}>
-      <Txt variant="display" accessibilityRole="header" aria-level={1}>
-        Audio
-      </Txt>
+    <Page>
+      <PageHeader title="Audio" subtitle="Short stories read aloud at each stop of the walk" />
 
       {/* First card: the place being viewed (or the walk's first stop) */}
       <MaroonFill style={{ borderRadius: radius.card, padding: isLaptop ? space[8] : space[6], maxWidth: 840 }}>
@@ -163,9 +163,7 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
 
       {/* Every place, nearest first */}
       <View style={{ gap: space[3] }}>
-        <Txt variant="h2" accessibilityRole="header">
-          Nearby, nearest first
-        </Txt>
+        <SectionTitle>Nearby, nearest first</SectionTitle>
         {places.status === 'error' ? (
           <Txt tone="muted">Places can&apos;t be loaded right now.</Txt>
         ) : (
@@ -180,9 +178,7 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
 
       {/* The full walk */}
       <View style={{ gap: space[3] }}>
-        <Txt variant="h2" accessibilityRole="header">
-          The full walk
-        </Txt>
+        <SectionTitle>The full walk</SectionTitle>
         <MaroonFill style={{ borderRadius: radius.card, padding: space[6], maxWidth: 840 }}>
           <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[4] }}>
             <Headphones size={28} color="#FFFFFF" aria-hidden />

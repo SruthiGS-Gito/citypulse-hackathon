@@ -2,7 +2,11 @@ import { ChevronDown, ChevronUp, Settings2, SkipBack, SkipForward, X } from 'luc
 import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
 import {
+  Button,
+  Card,
   Disclosure,
+  PageHeader,
+  SectionTitle,
   elevation,
   IconButton as SharedIconButton,
   Popover,
@@ -20,6 +24,12 @@ import { IconButton, PlayButton, StopCover } from './parts';
 import { fmtTime, useAudioPlayer } from './player';
 import { bestVoice, RATES, sentenceSeconds, useVoices, voiceScore } from './speech';
 
+/** Malayalam text: tag the language (screen readers, font choice) and use the Malayalam font stack. */
+const ML_FONT = "'Noto Sans Malayalam', 'Nirmala UI', 'Kartika', 'Manjari', 'Rachana', sans-serif";
+function mlText(lang: 'en' | 'ml') {
+  return lang === 'ml' ? ({ lang: 'ml', style: { fontFamily: ML_FONT, lineHeight: 30 } } as object) : {};
+}
+
 function useStopProgress() {
   const p = useAudioPlayer();
   const done = p.lines.slice(0, p.line).reduce((t, l) => t + sentenceSeconds(l, p.rate), 0);
@@ -31,7 +41,7 @@ function useStopProgress() {
  * Docked mini player, on every app page once something has been played. Tap the title area to
  * open the full player; play/pause and next work without leaving the page.
  */
-export function MiniPlayer() {
+export function MiniPlayer({ onExpand }: { onExpand?: () => void } = {}) {
   const { colors } = useTheme();
   const p = useAudioPlayer();
   const { frac } = useStopProgress();
@@ -63,7 +73,7 @@ export function MiniPlayer() {
           <Pressable
             accessibilityRole="button"
             accessibilityLabel={`Open player: stop ${p.stop.order}, ${p.stop.title}`}
-            onPress={() => p.setExpanded(true)}
+            onPress={() => (onExpand ? onExpand() : p.setExpanded(true))}
             style={{ flex: 1, flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: touch.min }}
           >
             <View style={{ width: 40, height: 40, borderRadius: radius.md, overflow: 'hidden' }}>
@@ -82,7 +92,7 @@ export function MiniPlayer() {
           <IconButton label="Next stop" onPress={p.next} disabled={p.index + 1 >= p.stops.length}>
             <SkipForward size={22} color={colors.text} aria-hidden />
           </IconButton>
-          <IconButton label="Expand player" onPress={() => p.setExpanded(true)}>
+          <IconButton label="Expand player" onPress={() => (onExpand ? onExpand() : p.setExpanded(true))}>
             <ChevronUp size={22} color={colors.text} aria-hidden />
           </IconButton>
         </View>
@@ -158,10 +168,21 @@ export function FullPlayer() {
             </IconButton>
           </View>
 
+          {p.voiceMissing && (
+            <Txt variant="small" tone="muted" accessibilityLiveRegion="polite">
+              Malayalam voice not available on this device. Subtitles still play.
+            </Txt>
+          )}
           <Disclosure title="Subtitles" hint={subs ? 'The sentence being read' : 'Hidden'} open={subs} onToggle={setSubs}>
             <View accessibilityLiveRegion="polite" style={{ minHeight: 72, gap: space[2] }} {...({ dataSet: { selectable: 'true' } } as object)}>
-              <Txt variant="h4">{p.lines[p.line] ?? ''}</Txt>
-              {p.lines[p.line + 1] && <Txt tone="muted">{p.lines[p.line + 1]}</Txt>}
+              <Txt variant="h4" {...mlText(p.audioLang)}>
+                {p.lines[p.line] ?? ''}
+              </Txt>
+              {p.lines[p.line + 1] && (
+                <Txt tone="muted" {...mlText(p.audioLang)}>
+                  {p.lines[p.line + 1]}
+                </Txt>
+              )}
             </View>
           </Disclosure>
 
@@ -250,15 +271,36 @@ function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) 
       label="Player settings"
       width={320}
       trigger={() => (
-        <Tooltip text="Voice, speed and subtitles">
+        <Tooltip text="Language, voice, speed and subtitles">
           <View style={{ width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' }}>
             <Settings2 size={22} color={colors.text} aria-hidden />
           </View>
         </Tooltip>
       )}
     >
-      <Txt variant="h4">Voice</Txt>
-      {voices.length === 0 ? (
+      <Txt variant="h4">Language</Txt>
+      <Segmented
+        label="Audio language"
+        segments={[
+          { value: 'en', label: 'English' },
+          { value: 'ml', label: 'മലയാളം' },
+        ]}
+        value={p.audioLang}
+        onChange={(v) => p.setAudioLang(v === 'ml' ? 'ml' : 'en')}
+      />
+      {p.audioLang === 'ml' && (
+        <Txt variant="small" tone="muted">
+          Malayalam text is machine translated and needs review.
+        </Txt>
+      )}
+      <Txt variant="h4" style={{ marginTop: space[2] }}>
+        Voice
+      </Txt>
+      {p.audioLang === 'ml' ? (
+        <Txt variant="small" tone="muted">
+          {p.voiceName ? p.voiceName : 'Malayalam voice not available on this device'}
+        </Txt>
+      ) : voices.length === 0 ? (
         <Txt variant="small" tone="muted">
           No read-aloud voices on this device, so subtitles advance on a timer.
         </Txt>
@@ -294,5 +336,134 @@ function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) 
       </Txt>
       <Segmented label="Subtitles" segments={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} value={subs ? 'on' : 'off'} onChange={(v) => onSubs(v === 'on')} />
     </Popover>
+  );
+}
+
+/**
+ * Now playing as a page inside the app shell (wide screens): cover on the left (max 420 px);
+ * title, stop number, scrubber and previous / play / next on the right; the stop list below.
+ */
+export function NowPlaying({ onBrowse }: { onBrowse: () => void }) {
+  const { colors } = useTheme();
+  const { isLaptop } = useBreakpoint();
+  const p = useAudioPlayer();
+  const { done, total, frac } = useStopProgress();
+  const [subs, setSubs] = useState(true);
+  if (!p.active || !p.stop) {
+    return (
+      <View style={{ gap: space[4], alignItems: 'flex-start' }}>
+        <PageHeader title="Now playing" subtitle="Nothing is playing yet" />
+        <Button label="Browse audio" onPress={onBrowse} />
+      </View>
+    );
+  }
+  const photo = p.photos.find((x) => x.attractionId === p.stop?.attractionId);
+  return (
+    <View style={{ gap: space[6] }}>
+      <PageHeader title="Now playing" subtitle={p.title} action={<PlayerSettings subs={subs} onSubs={setSubs} />} />
+      <View style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[8], alignItems: isLaptop ? 'center' : 'stretch' }}>
+        <View style={{ width: isLaptop ? '42%' : '100%', maxWidth: 420, aspectRatio: 1, borderRadius: radius.card, overflow: 'hidden', alignSelf: isLaptop ? 'flex-start' : 'center' }}>
+          <StopCover attractionId={p.stop.attractionId} photos={p.photos} size="100%" />
+          {photo && (
+            <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: 'rgba(7,14,32,0.62)' }}>
+              <Txt variant="caption" color="#F1F5F9" numberOfLines={1}>
+                Photo: {photo.author}, {photo.licence}
+              </Txt>
+            </View>
+          )}
+        </View>
+        <View style={{ flex: isLaptop ? 1 : undefined, minWidth: 0, gap: space[4] }}>
+          <View style={{ gap: space[1] }}>
+            <Txt variant="small" tone="muted">
+              Stop {p.stop.order} of {p.stops.length}
+            </Txt>
+            <Txt variant="display" accessibilityRole="header" aria-level={2}>
+              {p.stop.title}
+            </Txt>
+          </View>
+          <View style={{ gap: space[1] }}>
+            <Scrubber frac={frac} lines={p.lines.length} line={p.line} onSeek={p.seek} />
+            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
+              <Txt variant="small" tone="muted">
+                {fmtTime(done)}
+              </Txt>
+              <Txt variant="small" tone="muted">
+                ~{fmtTime(total)}
+              </Txt>
+            </View>
+          </View>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[6] }}>
+            <IconButton label="Previous stop" onPress={p.prev}>
+              <SkipBack size={28} color={colors.text} aria-hidden />
+            </IconButton>
+            <PlayButton playing={p.playing} onPress={p.toggle} size={72} />
+            <IconButton label="Next stop" onPress={p.next} disabled={p.index + 1 >= p.stops.length}>
+              <SkipForward size={28} color={colors.text} aria-hidden />
+            </IconButton>
+          </View>
+          {p.voiceMissing && (
+            <Txt variant="small" tone="muted" accessibilityLiveRegion="polite">
+              Malayalam voice not available on this device. Subtitles still play.
+            </Txt>
+          )}
+          <Disclosure title="Subtitles" hint={subs ? 'The sentence being read' : 'Hidden'} open={subs} onToggle={setSubs}>
+            <View accessibilityLiveRegion="polite" style={{ minHeight: 64, gap: space[2], paddingHorizontal: space[3] }} {...({ dataSet: { selectable: 'true' } } as object)}>
+              <Txt variant="h4" {...mlText(p.audioLang)}>
+                {p.lines[p.line] ?? ''}
+              </Txt>
+              {p.lines[p.line + 1] && (
+                <Txt tone="muted" {...mlText(p.audioLang)}>
+                  {p.lines[p.line + 1]}
+                </Txt>
+              )}
+            </View>
+          </Disclosure>
+        </View>
+      </View>
+
+      <View style={{ gap: space[3] }}>
+        <SectionTitle>Stops</SectionTitle>
+        <Card padded={false}>
+          {p.stops.map((s, i) => {
+            const on = i === p.index;
+            return (
+              <Pressable
+                key={s.order}
+                accessibilityRole="button"
+                accessibilityState={{ selected: on }}
+                accessibilityLabel={`${on ? 'Now playing: ' : 'Play '}stop ${s.order}, ${s.title}`}
+                onPress={() => p.playWalk(i)}
+                style={(st) => ({
+                  minHeight: 64,
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  gap: space[3],
+                  paddingHorizontal: space[4],
+                  borderTopWidth: i ? 1 : 0,
+                  borderTopColor: colors.border,
+                  backgroundColor: on ? colors.surfaceMuted : (st as { hovered?: boolean }).hovered ? colors.surfaceMuted : 'transparent',
+                })}
+              >
+                <Txt variant="h4" color={on ? colors.text : colors.textMuted} style={{ width: 24, textAlign: 'center' }}>
+                  {s.order}
+                </Txt>
+                <View style={{ width: 44, height: 44, borderRadius: radius.md, overflow: 'hidden' }}>
+                  <StopCover attractionId={s.attractionId} photos={p.photos} size={44} />
+                </View>
+                <View style={{ flex: 1, minWidth: 0 }}>
+                  <Txt variant="bodyStrong" numberOfLines={1}>
+                    {s.title}
+                  </Txt>
+                  <Txt variant="small" tone="muted">
+                    {on ? (p.playing ? 'Playing' : 'Paused') : `~${fmtTime(p.stopSeconds(i))}`}
+                  </Txt>
+                </View>
+                {on && <View aria-hidden style={{ width: 4, alignSelf: 'stretch', marginVertical: space[3], borderRadius: 2, backgroundColor: colors.text }} />}
+              </Pressable>
+            );
+          })}
+        </Card>
+      </View>
+    </View>
   );
 }

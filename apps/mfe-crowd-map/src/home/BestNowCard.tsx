@@ -47,7 +47,7 @@ export function BestNowCard({
   const level = levelOf(a);
   const walk = walkLabel(walkMinutes(COMPOUND, a.location));
   // fixed ratio: 4:3 beside the text on a laptop, 16:9 above it on a phone
-  const image = <PhotoFrame photo={photo} category={a.category} name={a.name} ratio={isLaptop ? 'photo' : 'wide'} />;
+  const image = <PhotoFrame photo={photo} category={a.category} name={a.name} ratio={isLaptop ? 'photo' : 'wide'} fill={isLaptop} />;
 
   return (
     <View style={{ gap: space[2] }}>
@@ -57,12 +57,12 @@ export function BestNowCard({
           accessibilityLabel={`Open ${a.name} details`}
           onPress={() => onOpen(a.id)}
           {...({ dataSet: { nounderline: 'true' } } as object)}
-          style={{ flex: isLaptop ? 5 : undefined, alignSelf: isLaptop ? 'center' : 'stretch' }}
+          style={{ flex: isLaptop ? 5 : undefined, alignSelf: 'stretch' }}
         >
           {image}
         </Pressable>
         <View style={{ flex: isLaptop ? 6 : undefined, padding: space[5], gap: space[3], justifyContent: 'center' }}>
-          <Txt variant="eyebrow" color={colors.accent}>
+          <Txt variant="eyebrow" tone="muted">
             {noData ? 'A good place to start' : 'Best right now'}
           </Txt>
           <Txt variant="display" numberOfLines={2}>

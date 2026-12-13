@@ -18,7 +18,8 @@ export function Button({ label, kind = 'primary', icon, loading, disabled, style
   const { colors } = useTheme();
   const palette: Record<Kind, { bg: string; fg: string; border: string }> = {
     primary: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
-    cta: { bg: colors.cta, fg: colors.onCta, border: colors.cta },
+    // one accent for primary buttons (DESIGN.md): 'cta' is kept as a name but looks like primary
+    cta: { bg: colors.primary, fg: colors.onPrimary, border: colors.primary },
     neutral: { bg: colors.surfaceMuted, fg: colors.text, border: colors.borderStrong },
     inverse: { bg: colors.text, fg: colors.background, border: colors.text },
   };
@@ -34,7 +35,7 @@ export function Button({ label, kind = 'primary', icon, loading, disabled, style
           minHeight: touch.comfortable,
           paddingHorizontal: space[5],
           paddingVertical: space[3],
-          borderRadius: radius.xl,
+          borderRadius: radius.control,
           backgroundColor: p.bg,
           borderWidth: 1,
           borderColor: p.border,

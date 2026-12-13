@@ -153,7 +153,7 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
       const showLabel = sel || highZoom || !interactive;
       const html = `
         <div class="cp-pin${sel ? ' cp-sel' : ''}${showLabel ? ' cp-show' : ''}" data-prio="${prio}">
-          <span class="cp-dot" style="background:${fill.solid};border-color:${sel ? colors.accent : colors.surface}">${svg(c.icon, fill.on, sel ? 16 : 14)}</span>
+          <span class="cp-dot" style="background:${fill.solid};border-color:${sel ? colors.accent : colors.surface}">${level ? svg(c.icon, fill.on, sel ? 16 : 14) : ''}</span>
           <span class="cp-label" style="background:${colors.surface};border-color:${sel ? colors.accent : colors.border};color:${colors.text}">
             <b>${esc(shortName(a.name))}</b>
             ${word ? `<span class="cp-word" style="color:${badge.text}">${esc(word)}</span>` : ''}

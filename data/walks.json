@@ -1,7 +1,7 @@
 {
   "meta": {
-    "note": "Museum Compound audio walk. English scripts rewritten 2026-12-14 as second-person storytelling (60-80 words) using only facts from docs/SOURCES.md (S5, S6, S14, S15, S16); still SOURCED_DRAFT (not human-reviewed). Malayalam MISSING. Audio is read by the device's own voice (audio: null). Coordinates ILLUSTRATIVE, from data/attractions.json.",
-    "updated": "2026-12-12"
+    "note": "Museum Compound audio walk. English scripts rewritten 2026-12-14 as second-person storytelling (60-80 words) using only facts from docs/SOURCES.md (S5, S6, S14, S15, S16); still SOURCED_DRAFT (not human-reviewed). Malayalam: machine translated from the English scripts on 2026-12-13 (MACHINE_TRANSLATED, \"machine translated, needs review\"), same facts only; not reviewed by a person. Audio is read by the device's own voice (audio: null). Coordinates ILLUSTRATIVE, from data/attractions.json.",
+    "updated": "2026-12-13"
   },
   "stops": [
     {
@@ -30,9 +30,10 @@
           "audio": null
         },
         "ml": {
-          "title": null,
-          "script": null,
-          "textStatus": "MISSING",
+          "title": "നേപ്പിയർ മ്യൂസിയം",
+          "script": "നേപ്പിയർ മ്യൂസിയത്തിലേക്ക് സ്വാഗതം, നിങ്ങളുടെ നടത്തം ഇവിടെ തുടങ്ങുന്നു. ചരിത്രത്തിനും പുരാവസ്തുശാസ്ത്രത്തിനും വിലമതിക്കപ്പെടുന്ന ഏകദേശം 550 പ്രദർശനവസ്തുക്കൾ ഒരേ മേൽക്കൂരയ്ക്കു കീഴിൽ ഒരുമിച്ചിരിക്കുന്നത് സങ്കൽപ്പിക്കൂ. അന്നത്തെ മദ്രാസ് ഗവർണർ ജനറലായിരുന്ന ലോർഡ് നേപ്പിയറുടെ പേരിലാണ് ഈ മ്യൂസിയം എന്ന് കേരള ടൂറിസം പറയുന്നു. അകത്തേക്ക് കടക്കുന്നതിനു മുമ്പ്, അൽപ്പം പിന്നോട്ട് മാറി ആകാശത്തിന്റെ പശ്ചാത്തലത്തിൽ കെട്ടിടം മുഴുവനായി നോക്കൂ. പിന്നെ അകത്തേക്ക് നടന്ന്, ഇന്നത്തെ ഓർമ്മയ്ക്കായി ഒരു പ്രദർശനവസ്തു തിരഞ്ഞെടുക്കൂ.",
+          "textStatus": "MACHINE_TRANSLATED",
+          "reviewNote": "machine translated, needs review",
           "translatedFrom": "en",
           "reviewedBy": null,
           "audio": null
@@ -67,9 +68,10 @@
           "audio": null
         },
         "ml": {
-          "title": null,
-          "script": null,
-          "textStatus": "MISSING",
+          "title": "തിരുവനന്തപുരം മൃഗശാല",
+          "script": "ഒരു നിമിഷം ശ്രദ്ധിക്കൂ. നിങ്ങൾ ഇപ്പോൾ തിരുവനന്തപുരം മൃഗശാലയുടെ അരികിലാണ്, നിങ്ങൾ വിട്ടുപോന്ന മ്യൂസിയം ഉള്ള അതേ വളപ്പിൽ. ഇത് 30 ഏക്കറിൽ വ്യാപിച്ചുകിടക്കുന്നുവെന്നും ഇന്ത്യയിലെ ഏറ്റവും വലിയ മൃഗശാലകളിൽ ഒന്നാണെന്നും, 98 ഇനങ്ങളിലായി 1,025 മൃഗങ്ങൾ ഇവിടെയുണ്ടെന്നും കേരള ടൂറിസം പറയുന്നു. പക്ഷികൾ മാത്രം 93 ഇനങ്ങളുണ്ട്, അവയിൽ ചിലത് ദേശാടനപ്പക്ഷികളാണ്, അതിനാൽ നടക്കുമ്പോൾ മരങ്ങളിലേക്ക് ഒന്നു നോക്കൂ. ഇവ പ്രസിദ്ധീകരിച്ച സമയത്തെ ഔദ്യോഗിക കണക്കുകളാണ്.",
+          "textStatus": "MACHINE_TRANSLATED",
+          "reviewNote": "machine translated, needs review",
           "translatedFrom": "en",
           "reviewedBy": null,
           "audio": null
@@ -103,9 +105,10 @@
           "audio": null
         },
         "ml": {
-          "title": null,
-          "script": null,
-          "textStatus": "MISSING",
+          "title": "ശ്രീ ചിത്ര ആർട്ട് ഗാലറി",
+          "script": "നിങ്ങൾ ശ്രീ ചിത്ര ആർട്ട് ഗാലറിയിൽ എത്തി, നിങ്ങളുടെ നടത്തത്തിലെ മൂന്നാമത്തെ സ്റ്റോപ്പ്. നേപ്പിയർ മ്യൂസിയവും മൃഗശാലയും ഉള്ള അതേ മ്യൂസിയം വളപ്പിലാണ് ഇതും, അതിനാൽ ഇന്ന് നിങ്ങൾ കണ്ടതെല്ലാം അൽപ്പം നടന്നാൽ എത്താവുന്ന ദൂരത്തിലാണ്. അകത്തു കടന്ന് ഒരു ചിത്രം നിങ്ങളുടെ ശ്രദ്ധ പിടിക്കട്ടെ, മുന്നോട്ട് പോകുന്നതിനു മുമ്പ് ഒരു മിനിറ്റ് മുഴുവൻ അതിനോടൊപ്പം നിൽക്കൂ. ഒരു ഔദ്യോഗിക ഉറവിടം വിവരങ്ങൾ സ്ഥിരീകരിച്ചാൽ ശേഖരത്തെക്കുറിച്ച് കൂടുതൽ ചേർക്കും.",
+          "textStatus": "MACHINE_TRANSLATED",
+          "reviewNote": "machine translated, needs review",
           "translatedFrom": "en",
           "reviewedBy": null,
           "audio": null
@@ -139,9 +142,10 @@
           "audio": null
         },
         "ml": {
-          "title": null,
-          "script": null,
-          "textStatus": "MISSING",
+          "title": "കനകക്കുന്ന് കൊട്ടാരം",
+          "script": "അവസാന സ്റ്റോപ്പ്: കനകക്കുന്ന് കൊട്ടാരം, നിങ്ങൾ തുടങ്ങിയ നേപ്പിയർ മ്യൂസിയത്തിനടുത്ത്. ശ്രീ മൂലം തിരുനാൾ ഇത് നിർമ്മിച്ചതായി പറയപ്പെടുന്നുവെന്ന് വിക്കിപീഡിയ പറയുന്നു, ഇന്ത്യൻ നാഷണൽ ട്രസ്റ്റ് ഫോർ ആർട്ട് ആൻഡ് കൾച്ചറൽ ഹെറിറ്റേജ് (INTACH) ഇതിനെ ഒരു പൈതൃക സ്മാരകമായി പട്ടികപ്പെടുത്തിയിട്ടുണ്ട്. ഇന്ന് ഇതിന്റെ വിശാലമായ മൈതാനത്ത് ധാരാളം സാംസ്കാരിക യോഗങ്ങളും പരിപാടികളും നടക്കുന്നു. മൈതാനത്തിനു കുറുകെ നോക്കി, ഇവിടെ ഒരു സായാഹ്ന പരിപാടി സങ്കൽപ്പിക്കൂ. വിശ്രമിക്കാൻ ഒരു ഇടം കണ്ടെത്തൂ, കാരണം നിങ്ങളുടെ നടത്തം ഇവിടെ അവസാനിക്കുന്നു.",
+          "textStatus": "MACHINE_TRANSLATED",
+          "reviewNote": "machine translated, needs review",
           "translatedFrom": "en",
           "reviewedBy": null,
           "audio": null

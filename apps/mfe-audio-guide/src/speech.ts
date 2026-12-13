@@ -81,17 +81,25 @@ export type SpeechMode = 'voice' | 'timed';
  * true if it moved on to another stop, and playback continues there. A `key` change (new stop)
  * restarts from sentence 0, still playing if we were.
  */
-export function useReadAloud(lines: string[], key: string, onDone: () => boolean, opts: { rate: number; voiceURI: string | null }) {
+/** A Malayalam voice on this device: ml-IN first, then any ml-*. */
+export function malayalamVoice<V extends VoiceLike>(voices: V[]): V | null {
+  const norm = (v: V) => v.lang.replace('_', '-').toLowerCase();
+  return voices.find((v) => norm(v) === 'ml-in') ?? voices.find((v) => norm(v).startsWith('ml')) ?? null;
+}
+
+export function useReadAloud(lines: string[], key: string, onDone: () => boolean, opts: { rate: number; voiceURI: string | null; lang?: 'en' | 'ml' }) {
   const s = synth();
   const voices = useVoices();
-  const mode: SpeechMode = s ? 'voice' : 'timed';
+  const ml = opts.lang === 'ml';
+  const voice = ml ? malayalamVoice(voices) : bestVoice(voices, opts.voiceURI);
+  // Malayalam with no Malayalam voice: subtitles advance on a timer instead of a wrong-language voice
+  const mode: SpeechMode = s && (!ml || voice) ? 'voice' : 'timed';
   const [playing, setPlaying] = useState(false);
   const [line, setLine] = useState(0);
   const gen = useRef(0); // bumps on every stop/cancel, so stale events are ignored
   const done = useRef(onDone);
   done.current = onDone;
   const paused = useRef(false);
-  const voice = bestVoice(voices, opts.voiceURI);
   const cfg = useRef({ rate: opts.rate, voice });
   cfg.current = { rate: opts.rate, voice };
 
@@ -108,7 +116,7 @@ export function useReadAloud(lines: string[], key: string, onDone: () => boolean
         }
         const u = new SpeechSynthesisUtterance(lines[n]);
         const v = cfg.current.voice;
-        u.lang = v?.lang ?? 'en-IN';
+        u.lang = v?.lang ?? (ml ? 'ml-IN' : 'en-IN');
         if (v) u.voice = v;
         u.rate = cfg.current.rate;
         u.onstart = () => my === gen.current && setLine(n);

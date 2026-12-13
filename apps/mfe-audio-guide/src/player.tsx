@@ -11,7 +11,7 @@ import { scriptSeconds, sentences, useReadAloud, type SpeechMode } from './speec
 
 export const WALK_ID = 'walk-museum-compound';
 export const WALK_TITLE = 'Museum Compound Loop';
-const CACHE_KEY = `citypulse:walk:${WALK_ID}:en`;
+const cacheKey = (lang: string) => `citypulse:walk:${WALK_ID}:${lang}`;
 const PROGRESS_KEY = 'citypulse:audio:progress';
 
 export type WalkSource = 'network' | 'offline-copy';
@@ -28,37 +28,38 @@ function ls(): Storage | null {
 export function clearSavedAudio(): void {
   try {
     ls()?.removeItem(PROGRESS_KEY);
-    ls()?.removeItem(CACHE_KEY);
+    ls()?.removeItem(cacheKey('en'));
+    ls()?.removeItem(cacheKey('ml'));
   } catch {
     /* storage blocked: nothing was saved */
   }
 }
 
 /** Web: keep a copy of the walk text so it opens without a connection. Native: not yet. */
-function saveCopy(walk: Walk): boolean {
+function saveCopy(walk: Walk, lang: string): boolean {
   try {
-    ls()?.setItem(CACHE_KEY, JSON.stringify(walk));
+    ls()?.setItem(cacheKey(lang), JSON.stringify(walk));
     return !!ls();
   } catch {
     return false;
   }
 }
-function loadCopy(): Walk | null {
+function loadCopy(lang: string): Walk | null {
   try {
-    const raw = ls()?.getItem(CACHE_KEY);
+    const raw = ls()?.getItem(cacheKey(lang));
     return raw ? (JSON.parse(raw) as Walk) : null;
   } catch {
     return null;
   }
 }
 
-async function fetchWalk(signal: AbortSignal): Promise<{ walk: Walk; source: WalkSource; saved: boolean }> {
+async function fetchWalk(lang: 'en' | 'ml', signal: AbortSignal): Promise<{ walk: Walk; source: WalkSource; saved: boolean }> {
   try {
-    const walk = await api.walk(WALK_ID, 'en', signal);
-    return { walk, source: 'network', saved: saveCopy(walk) };
+    const walk = await api.walk(WALK_ID, lang, signal);
+    return { walk, source: 'network', saved: saveCopy(walk, lang) };
   } catch (e) {
     if ((e as Error).name === 'AbortError') throw e;
-    const copy = loadCopy();
+    const copy = loadCopy(lang);
     if (copy) return { walk: copy, source: 'offline-copy', saved: true };
     throw e;
   }
@@ -91,6 +92,11 @@ interface PlayerCtx {
   playing: boolean;
   mode: SpeechMode;
   voiceName: string | null;
+  /** language of the audio walk only (the app UI stays English) */
+  audioLang: 'en' | 'ml';
+  setAudioLang: (l: 'en' | 'ml') => void;
+  /** Malayalam chosen but this device has no Malayalam voice */
+  voiceMissing: boolean;
   /** has the visitor started anything this session? (shows the mini player) */
   active: boolean;
   progress: Progress | null;
@@ -113,8 +119,8 @@ interface PlayerCtx {
 const Ctx = createContext<PlayerCtx | null>(null);
 
 export function AudioPlayerProvider({ children, photos = [] }: { children: ReactNode; photos?: Photo[] }) {
-  const walk = useRequest((s) => fetchWalk(s), []);
   const [settings, update] = useSettings();
+  const walk = useRequest((s) => fetchWalk(settings.audioLang, s), [settings.audioLang]);
   const stops = useMemo(() => (walk.status === 'success' ? walk.data.walk.stops : []), [walk]);
   const [index, setIndex] = useState(() => loadProgress()?.stop ?? 0);
   const [active, setActive] = useState(false);
@@ -131,7 +137,11 @@ export function AudioPlayerProvider({ children, photos = [] }: { children: React
     }
     return false;
   }, [safeIndex, stops.length]);
-  const rd = useReadAloud(lines, `${stop?.attractionId ?? ''}:${safeIndex}`, onDone, { rate: settings.rate, voiceURI: settings.voiceURI });
+  const rd = useReadAloud(lines, `${stop?.attractionId ?? ''}:${safeIndex}`, onDone, {
+    rate: settings.rate,
+    voiceURI: settings.voiceURI,
+    lang: settings.audioLang,
+  });
 
   // remember where the visitor got to ("Continue listening")
   useEffect(() => {
@@ -168,6 +178,9 @@ export function AudioPlayerProvider({ children, photos = [] }: { children: React
     playing: rd.playing,
     mode: rd.mode,
     voiceName: rd.voice?.name ?? null,
+    audioLang: settings.audioLang,
+    setAudioLang: (l) => update({ audioLang: l }),
+    voiceMissing: settings.audioLang === 'ml' && !rd.voice,
     active,
     progress,
     rate: settings.rate,

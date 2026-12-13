@@ -14,6 +14,8 @@ export interface Settings {
   voiceURI: string | null;
   /** speech rate, 0.8–1.25 */
   rate: number;
+  /** audio walk language (only the audio, not the app); Hindi is not offered */
+  audioLang: 'en' | 'ml';
   sidebarCollapsed: boolean;
 }
 
@@ -22,6 +24,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   voiceURI: null,
   rate: 0.95,
+  audioLang: 'en',
   sidebarCollapsed: true, // icon rail by default (DESIGN.md)
 };
 
@@ -43,6 +46,7 @@ export function sanitizeSettings(raw: unknown): Settings {
     language: r.language === 'ml' ? 'ml' : 'en',
     voiceURI: typeof r.voiceURI === 'string' && r.voiceURI.length < 300 ? r.voiceURI : null,
     rate,
+    audioLang: r.audioLang === 'ml' ? 'ml' : 'en',
     sidebarCollapsed: r.sidebarCollapsed === true,
   };
 }

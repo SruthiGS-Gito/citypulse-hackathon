@@ -231,6 +231,7 @@ export function PhotoFrame({
   ratio = 'photo',
   caption = true,
   rounded = 0,
+  fill = false,
 }: {
   photo?: Photo;
   category: string;
@@ -238,10 +239,12 @@ export function PhotoFrame({
   ratio?: keyof typeof aspect;
   caption?: boolean;
   rounded?: number;
+  /** fill the parent's height instead of keeping the ratio (e.g. beside text in a card) */
+  fill?: boolean;
 }) {
   const { colors } = useTheme();
   return (
-    <View style={{ width: '100%', aspectRatio: aspect[ratio], overflow: 'hidden', borderRadius: rounded, backgroundColor: colors.surfaceMuted }}>
+    <View style={{ width: '100%', ...(fill ? { height: '100%', minHeight: 240 } : { aspectRatio: aspect[ratio] }), overflow: 'hidden', borderRadius: rounded, backgroundColor: colors.surfaceMuted }}>
       {photo ? (
         <>
           <CoverPhoto photo={photo} height="100%" />

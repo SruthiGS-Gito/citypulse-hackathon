@@ -1,156 +1,249 @@
-import { useState } from 'react';
-import { Linking, View } from 'react-native';
+import { useRouter, type Href } from 'expo-router';
+import { ChevronRight, Info, Languages, Palette, ShieldCheck } from 'lucide-react-native';
+import { useState, type ReactNode } from 'react';
+import { Pressable, View } from 'react-native';
 import {
   brand,
   Button,
-  Chip,
-  GlassCard,
+  Card,
+  Page,
+  PageHeader,
   resetHolderId,
   resetSettings,
-  SimulatedChip,
+  Segmented,
   space,
+  touch,
   Txt,
+  useBreakpoint,
   useSettings,
+  useTheme,
   type Appearance,
-  Page,
 } from '@citypulse/shared';
 import { clearSavedAudio } from '@citypulse/mfe-audio-guide';
-import { PHOTOS } from '../../photos';
 
-const APPEARANCE: { value: Appearance; label: string }[] = [
-  { value: 'system', label: 'Match device' },
-  { value: 'light', label: 'Light' },
-  { value: 'dark', label: 'Dark' },
+type SectionId = 'appearance' | 'language' | 'privacy' | 'about';
+const SECTIONS: { id: SectionId; label: string; icon: typeof Palette }[] = [
+  { id: 'appearance', label: 'Appearance', icon: Palette },
+  { id: 'language', label: 'Language', icon: Languages },
+  { id: 'privacy', label: 'Privacy and security', icon: ShieldCheck },
+  { id: 'about', label: 'About', icon: Info },
 ];
 
-/** Settings: every control here changes something real, and is kept on this device only. */
+/**
+ * Settings: one centred container (max 720). On a laptop a list on the left picks the section;
+ * on a phone the sections are stacked. Rows, not cards. Everything is kept on this device only.
+ * (Audio voice and speed live in the audio player's gear menu.)
+ */
 export default function SettingsRoute() {
+  const { isLaptop } = useBreakpoint();
+  const [section, setSection] = useState<SectionId>('appearance');
+  return (
+    <Page narrow>
+      <PageHeader title="Settings" subtitle="Saved on this device only" />
+      <Card padded={false}>
+        {isLaptop ? (
+          <View style={{ flexDirection: 'row', minHeight: 280 }}>
+            <SectionList value={section} onChange={setSection} />
+            <View style={{ flex: 1, minWidth: 0 }}>
+              <SectionBody id={section} />
+            </View>
+          </View>
+        ) : (
+          SECTIONS.map((s) => <SectionBody key={s.id} id={s.id} showTitle />)
+        )}
+      </Card>
+    </Page>
+  );
+}
+
+function SectionList({ value, onChange }: { value: SectionId; onChange: (s: SectionId) => void }) {
+  const { colors } = useTheme();
+  return (
+    <View accessibilityRole="tablist" accessibilityLabel="Settings sections" style={{ width: 220, padding: space[2], gap: space[1], borderRightWidth: 1, borderRightColor: colors.border }}>
+      {SECTIONS.map((s) => {
+        const on = s.id === value;
+        const Icon = s.icon;
+        return (
+          <Pressable
+            key={s.id}
+            accessibilityRole="tab"
+            accessibilityState={{ selected: on }}
+            onPress={() => onChange(s.id)}
+            style={(st) => ({
+              minHeight: 48,
+              flexDirection: 'row',
+              alignItems: 'center',
+              gap: space[3],
+              paddingHorizontal: space[3],
+              borderRadius: 12,
+              backgroundColor: on || (st as { hovered?: boolean }).hovered ? colors.surfaceMuted : 'transparent',
+            })}
+          >
+            <Icon size={18} color={on ? colors.text : colors.textMuted} aria-hidden />
+            <Txt variant={on ? 'bodyStrong' : 'body'} color={on ? colors.text : colors.textMuted}>
+              {s.label}
+            </Txt>
+          </Pressable>
+        );
+      })}
+    </View>
+  );
+}
+
+/** One settings row: label (and hint) on the left, its control on the right. */
+function Row({ label, hint, children, first }: { label: string; hint?: string; children?: ReactNode; first?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View
+      style={{
+        minHeight: 64,
+        flexDirection: 'row',
+        flexWrap: 'wrap',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        gap: space[3],
+        paddingVertical: space[3],
+        borderTopWidth: first ? 0 : 1,
+        borderTopColor: colors.border,
+      }}
+    >
+      <View style={{ flex: 1, minWidth: 160, gap: 2 }}>
+        <Txt variant="bodyStrong">{label}</Txt>
+        {hint ? (
+          <Txt variant="small" tone="muted">
+            {hint}
+          </Txt>
+        ) : null}
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function LinkRow({ label, href }: { label: string; href: Href }) {
+  const { colors } = useTheme();
+  const router = useRouter();
+  return (
+    <Pressable accessibilityRole="link" onPress={() => router.navigate(href)} style={{ minHeight: touch.min + 8, flexDirection: 'row', alignItems: 'center', borderTopWidth: 1, borderTopColor: colors.border }}>
+      <Txt variant="bodyStrong" style={{ flex: 1 }}>
+        {label}
+      </Txt>
+      <ChevronRight size={18} color={colors.textMuted} aria-hidden />
+    </Pressable>
+  );
+}
+
+function SectionBody({ id, showTitle = false }: { id: SectionId; showTitle?: boolean }) {
   const [s, update] = useSettings();
   const [done, setDone] = useState<string | null>(null);
-  const [confirmReset, setConfirmReset] = useState(false);
+  const [confirm, setConfirm] = useState(false);
+  const title = SECTIONS.find((x) => x.id === id)!.label;
 
-  return (
-    <Page narrow gap={space[5]}>
-      <View style={{ gap: space[1] }}>
-        <Txt variant="display" accessibilityRole="header">
-          Settings
-        </Txt>
-        <Txt tone="muted">Saved on this device only. Nothing here is sent to the server.</Txt>
-      </View>
-
-      <Section title="Appearance" labelId="set-appearance">
-        <ChipRow labelId="set-appearance">
-          {APPEARANCE.map((a) => (
-            <Chip key={a.value} label={a.label} selected={s.appearance === a.value} onPress={() => update({ appearance: a.value })} />
-          ))}
-        </ChipRow>
-      </Section>
-
-      <Section title="Language" labelId="set-language">
-        <ChipRow labelId="set-language">
-          <Chip label="English" selected={s.language === 'en'} onPress={() => update({ language: 'en' })} />
-        </ChipRow>
-        <Txt variant="small" tone="subtle">
-          Malayalam: needs review. It stays off until a person has checked the translation and a Malayalam voice is available.
-        </Txt>
-      </Section>
-
-
-      <Section title="Your data on this device">
-        <Txt tone="muted">
-          No account. Your passes are linked to a random id kept in this browser, not your name. Crowd data and visitor reports
-          never include who you are.
-        </Txt>
-        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+  let body: ReactNode = null;
+  if (id === 'appearance') {
+    body = (
+      <Row label="Theme" hint="System follows your device setting" first>
+        <View style={{ width: 300, maxWidth: '100%' }}>
+          <Segmented<Appearance>
+            label="Theme"
+            segments={[
+              { value: 'system', label: 'System' },
+              { value: 'light', label: 'Light' },
+              { value: 'dark', label: 'Dark' },
+            ]}
+            value={s.appearance}
+            onChange={(v) => update({ appearance: v })}
+          />
+        </View>
+      </Row>
+    );
+  } else if (id === 'language') {
+    body = (
+      <>
+        <Row label="App language" first>
+          <View style={{ width: 160 }}>
+            <Segmented label="App language" segments={[{ value: 'en', label: 'English' }]} value="en" onChange={() => update({ language: 'en' })} />
+          </View>
+        </Row>
+        <Row label="മലയാളം (Malayalam)">
+          <Txt variant="small" tone="muted">
+            Coming soon
+          </Txt>
+        </Row>
+      </>
+    );
+  } else if (id === 'privacy') {
+    body = (
+      <>
+        <Row label="Listening progress" hint="Where you stopped in the audio walk, and its saved text" first>
           <Button
             kind="neutral"
-            label="Clear listening progress"
+            label="Clear"
             onPress={() => {
               clearSavedAudio();
-              setDone('Listening progress and the offline walk copy were removed from this device.');
+              setDone('Listening progress was removed from this device.');
             }}
           />
+        </Row>
+        <Row label="Settings" hint="Theme and player choices">
           <Button
             kind="neutral"
-            label="Reset settings"
+            label="Reset"
             onPress={() => {
               resetSettings();
               setDone('Settings are back to their defaults.');
             }}
           />
-          {!confirmReset && <Button kind="neutral" label="Start fresh (new id)" onPress={() => setConfirmReset(true)} />}
-        </View>
-        {confirmReset && (
-          <View accessibilityRole="alert" style={{ gap: space[2] }}>
-            <Txt>Your current passes will no longer show on this device. Start fresh?</Txt>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
+        </Row>
+        <Row label="Device id" hint="Your passes are linked to a random id kept in this browser">
+          {confirm ? (
+            <View style={{ flexDirection: 'row', gap: space[2] }}>
               <Button
                 kind="primary"
-                label="Yes, start fresh"
+                label="Start fresh"
                 onPress={() => {
                   resetHolderId();
-                  setConfirmReset(false);
-                  setDone('A new random id will be used from now on.');
+                  setConfirm(false);
+                  setDone('A new random id is used from now on. Earlier passes no longer show here.');
                 }}
               />
-              <Button kind="neutral" label="Cancel" onPress={() => setConfirmReset(false)} />
+              <Button kind="neutral" label="Cancel" onPress={() => setConfirm(false)} />
             </View>
-          </View>
-        )}
+          ) : (
+            <Button kind="neutral" label="New id" onPress={() => setConfirm(true)} />
+          )}
+        </Row>
         {done && (
-          <Txt accessibilityRole="alert" tone="muted">
+          <Txt accessibilityRole="alert" variant="small" tone="muted" style={{ paddingVertical: space[2] }}>
             {done}
           </Txt>
         )}
-      </Section>
-
-      <Section title="About the data">
-        <Txt tone="muted">
-          Crowd levels come from gate scans counted over a 45-minute window. In this demo almost all scans are simulated, and every
-          screen says so. Visitor reports are shown separately and expire after 45 minutes. Positions on the maps are approximate.
-          Opening hours are not verified yet.
-        </Txt>
-        <SimulatedChip freshness="Crowd data is simulated" />
-      </Section>
-
-      <Section title="Photo credits">
-        {PHOTOS.map((p) => (
-          <Txt key={p.pageUrl} variant="small" tone="muted">
-            "{p.title}" by {p.author},{' '}
-            <Txt variant="small" accessibilityRole="link" onPress={() => Linking.openURL(p.licenceUrl)} style={{ textDecorationLine: 'underline' }}>
-              {p.licence}
-            </Txt>{' '}
-            ·{' '}
-            <Txt variant="small" accessibilityRole="link" onPress={() => Linking.openURL(p.pageUrl)} style={{ textDecorationLine: 'underline' }}>
-              Wikimedia Commons
-            </Txt>
+        <LinkRow label="Read what we store" href="/privacy" />
+      </>
+    );
+  } else {
+    body = (
+      <>
+        <Row label="Version" first>
+          <Txt tone="muted">
+            {brand.appName} {brand.version}
           </Txt>
-        ))}
-      </Section>
-      <Txt variant="small" tone="subtle">
-        {brand.appName} · {brand.builtFor}
-      </Txt>
-    </Page>
-  );
-}
+        </Row>
+        <LinkRow label="Credits" href="/credits" />
+        <LinkRow label="Help center" href="/help" />
+        <LinkRow label="Terms" href="/terms" />
+      </>
+    );
+  }
 
-
-
-function Section({ title, labelId, children }: { title: string; labelId?: string; children: React.ReactNode }) {
   return (
-    <GlassCard style={{ gap: space[3] }}>
-      <Txt variant="h3" accessibilityRole="header" nativeID={labelId}>
-        {title}
-      </Txt>
-      {children}
-    </GlassCard>
-  );
-}
-
-function ChipRow({ labelId, children }: { labelId: string; children: React.ReactNode }) {
-  return (
-    <View accessibilityLabelledBy={labelId} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-      {children}
+    <View style={{ paddingHorizontal: space[6], paddingVertical: space[4] }}>
+      {showTitle && (
+        <Txt variant="h3" accessibilityRole="header" style={{ marginBottom: space[1] }}>
+          {title}
+        </Txt>
+      )}
+      {body}
     </View>
   );
 }

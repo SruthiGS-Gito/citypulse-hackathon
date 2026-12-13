@@ -174,7 +174,37 @@ Each phase ends with typecheck, web build and existing tests green.
   Decision: README states plainly that the slides for items 9 and 10 are not in the repo yet.
   DECISIONS D11 got a dated note settling its three "TBD" cells. Checks: tsc OK, web build OK,
   ruff clean (BFF, worker), pytest 122 (BFF) + 50 (worker) passed.
-- Next: wait for the user.
+- Home polish (13 Dec): Decision: never borrow another place's photo; places without one get a
+  neutral slate illustration (category hues removed, both themes). "Best right now" is picked only
+  from places with an approved photo when any exist (quietest live one first). Wide Home: map
+  preview 190 px and top-aligned row, so "Also nearby" starts ~85 px higher. Map pins with no data:
+  plain grey dot, no "?" glyph. tsc + web build pass; checked at 1440.
+- One layout system + UI checklist (13 Dec), see docs/UI-CHECKLIST.md (all Done). Decisions:
+  * One footer (components/Footer.tsx) for app and public pages: Back to top, 4 columns, bottom
+    line. The landing page keeps its slim photo footer (it is a full-screen carousel, no scroll).
+  * PageHeader / SectionTitle in packages/shared/ui/Page.tsx; GlassCard now renders the one Card
+    (surface, 1 px border, 16 radius, 24 padding, card shadow). Grid gap 24.
+  * Colours: Button "cta" now looks like primary (one accent); eyebrows, pass labels, step numbers
+    and Disclosure chevrons are neutral. Exceptions kept on purpose: selected segments use the
+    accent (control state), and the staff scanner keeps green Accepted / red Rejected (explicitly
+    requested earlier).
+  * Settings rebuilt: centred card, left list on laptop, stacked on phone; rows with segmented
+    controls. Data notes and photo credits removed. New /credits page; About links to it.
+  * Help center is a searchable FAQ (Disclosure per question). Profile menu: Settings, Help
+    center, Privacy, Credits + Demo tools group; the "Account: Guest" header is gone.
+  * Pass at 768 px+: ticket (QR, status, refresh countdown) left, details + other passes + Book
+    another time right. Audio: wide screens open /app/audio/now inside the shell (two columns,
+    stop list below); phones keep the full-screen player.
+  * Jargon: visitor "Confidence" label -> "How sure we are"; demo popover no longer says
+    "simulated history". Remaining uses are on System Intelligence and the staff scanner only.
+  tsc + web build pass; checked at 1440x900 (Home, Pass, Now playing, Settings, Help) and 390.
+- Malayalam audio (13 Dec, D38): Language in the audio gear (English / മലയാളം); four
+  machine-translated scripts in walks.json + Mongo (re-seeded with app.seed_mongo); BFF serves
+  MACHINE_TRANSLATED text with its status; ml-IN voice if present, else timed subtitles plus
+  "Malayalam voice not available on this device". This laptop has no ml-IN voice. Tests:
+  test_walk_lang.py (4) and the updated integration test; 126 passed.
+- Next: install @expo-google-fonts/noto-sans-malayalam@0.4.2 (waiting for approval), load it next
+  to Inter, then add it to the Credits page.
 
 ## Next
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report

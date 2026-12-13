@@ -73,6 +73,10 @@ def test_walk_from_mongo_with_language_fallback(services):
     ]
     assert all(s["textStatus"] == "SOURCED_DRAFT" for s in en["stops"])
     ml = client.get("/api/v1/walks/walk-museum-compound?lang=ml").json()
-    # Malayalam isn't reviewed yet: English text, clearly marked as a fallback.
-    assert all(s["lang"] == "en" and s["fallbackFrom"] == "ml" for s in ml["stops"])
+    # Malayalam is machine translated: served in Malayalam, and its status says so.
+    assert all(s["lang"] == "ml" and s["fallbackFrom"] is None for s in ml["stops"])
+    assert all(s["textStatus"] == "MACHINE_TRANSLATED" for s in ml["stops"])
+    hi = client.get("/api/v1/walks/walk-museum-compound?lang=hi").json()
+    # Hindi has no text: English, clearly marked as a fallback.
+    assert all(s["lang"] == "en" and s["fallbackFrom"] == "hi" for s in hi["stops"])
     assert client.get("/api/v1/walks/nope").status_code == 404

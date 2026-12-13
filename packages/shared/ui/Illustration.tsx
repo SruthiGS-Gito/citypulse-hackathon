@@ -24,7 +24,7 @@ export function Illustration({ category, height = 160, label }: { category: stri
   const k = KIND[category] ?? { Icon: Building2, hue: '#6366F1' };
   const { name } = useTheme();
   const light = name === 'light';
-  const id = `ph-${category.replace(/\s/g, '-')}-${name}`;
+  const id = `ph-neutral-${name}`;
   const iconSize = typeof height === 'number' ? Math.max(16, Math.min(56, height * 0.32)) : 48;
   return (
     <View
@@ -36,15 +36,15 @@ export function Illustration({ category, height = 160, label }: { category: stri
       <Svg width="100%" height="100%" preserveAspectRatio="none" style={{ position: 'absolute' }}>
         <Defs>
           <LinearGradient id={id} x1="0" y1="0" x2="1" y2="1">
-            {/* light: soft tint only (no saturated blocks); dark: navy to hue */}
-            <Stop offset="0" stopColor={light ? '#F1F3F6' : '#101B3D'} />
-            <Stop offset="1" stopColor={k.hue} stopOpacity={light ? 0.16 : 0.85} />
+            {/* calm neutral in both themes: no category colour, so no pink or purple blocks */}
+            <Stop offset="0" stopColor={light ? '#F3F4F6' : '#111A2E'} />
+            <Stop offset="1" stopColor={light ? '#E2E8F0' : '#1E293B'} />
           </LinearGradient>
         </Defs>
         <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${id})`} />
       </Svg>
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center' }}>
-        <k.Icon size={iconSize} color={light ? '#4B5563' : 'rgba(255,255,255,0.55)'} />
+        <k.Icon size={iconSize} color={light ? '#64748B' : '#94A3B8'} />
       </View>
     </View>
   );

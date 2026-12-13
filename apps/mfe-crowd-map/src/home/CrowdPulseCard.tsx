@@ -24,14 +24,14 @@ const CONFIDENCE = { high: 1, medium: 0.66, low: 0.33 } as const;
 
 export type RunRush = (attractionId: string, count: number) => Promise<RushResult>;
 
-/** Confidence: high / medium / low as a bar, with the word. */
+/** How sure we are (the reading's confidence): high / medium / low as a bar, with the word. */
 export function ConfidenceBar({ value }: { value: 'high' | 'medium' | 'low' | null }) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: space[1.5] }} accessible accessibilityLabel={`Confidence ${value ?? 'unknown'}`}>
+    <View style={{ gap: space[1.5] }} accessible accessibilityLabel={`How sure we are: ${value ?? 'unknown'}`}>
       <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
         <Txt variant="small" tone="subtle">
-          Confidence
+          How sure we are
         </Txt>
         <Txt variant="small" style={{ textTransform: 'capitalize', fontWeight: '600' }}>
           {value ?? '—'}

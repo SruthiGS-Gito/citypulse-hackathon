@@ -53,6 +53,7 @@ import { useDemoAutoseed } from '../useDemoAutoseed';
 import { useNextPass } from '../useNextPass';
 import { isActive, SIDEBAR, TABS, type NavItem } from '../nav';
 import { Menu } from './Menu';
+import { SiteFooter } from './Footer';
 import { MiniPlayerDock } from './MiniPlayerDock';
 
 const GATE_KEY = process.env.EXPO_PUBLIC_DEMO_GATE_KEY ?? '';
@@ -80,7 +81,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const main = (
     <View role="main" style={{ flex: 1, minHeight: 0, position: 'relative' }}>
       <View key={pathname} style={{ flex: 1, minHeight: 0 }} {...({ dataSet: { route: 'true' } } as object)}>
-        <PageFooterProvider value={<AppFooter />}>{children}</PageFooterProvider>
+        <PageFooterProvider value={<SiteFooter />}>{children}</PageFooterProvider>
       </View>
       <NextStopButton />
       {toast && <Toast text={toast} onClose={() => setToast(null)} />}
@@ -267,17 +268,9 @@ function ProfileMenu({ onToast }: { onToast: (t: string) => void }) {
   };
   return (
     <Menu
-      label="Account menu"
-      header={
-        <View style={{ padding: space[3], gap: 2, borderBottomWidth: 1, borderBottomColor: colors.border, marginBottom: space[1] }}>
-          <Txt variant="bodyStrong">Account: Guest</Txt>
-          <Txt variant="small" tone="muted">
-            No sign-in needed. Your passes stay in this browser.
-          </Txt>
-        </View>
-      }
+      label="Menu"
       trigger={() => (
-        <Tooltip text="Account">
+        <Tooltip text="Menu">
           <View style={{ width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' }}>
             <View style={{ width: 34, height: 34, borderRadius: 17, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft, borderWidth: 1, borderColor: colors.border }}>
               <UserRound size={18} color={colors.accent} aria-hidden />
@@ -288,8 +281,8 @@ function ProfileMenu({ onToast }: { onToast: (t: string) => void }) {
       items={[
         { label: 'Settings', icon: ic(SettingsIcon), onPress: () => router.navigate('/app/settings') },
         { label: 'Help center', icon: ic(CircleHelp), onPress: () => router.navigate('/help') },
-        { label: 'Privacy and security', icon: ic(Shield), onPress: () => router.navigate('/privacy') },
-        { label: 'About and credits', icon: ic(Info), onPress: () => router.navigate('/about') },
+        { label: 'Privacy', icon: ic(Shield), onPress: () => router.navigate('/privacy') },
+        { label: 'Credits', icon: ic(Info), onPress: () => router.navigate('/credits') },
         { section: 'Demo tools', label: 'Staff scanner', icon: ic(ScanLine, true), onPress: () => router.navigate('/app/scanner') },
         { label: 'System Intelligence', icon: ic(Cpu, true), onPress: () => router.navigate('/app/system') },
         { label: 'Run demo scenario', hint: 'Simulated scans', icon: ic(Play, true), onPress: () => void demoCall('scenario') },
@@ -331,8 +324,8 @@ function DemoDataChip({ compact = false }: { compact?: boolean }) {
     >
       <Txt variant="h4">This is a demo</Txt>
       <Txt variant="small" tone="muted">
-        Crowd levels come from simulated gate scans made by a scan simulator, not from real visitors. Forecasts and
-        &quot;earlier today&quot; are built from simulated history.
+        Crowd levels come from made-up gate scans, not from real visitors. The +1 h to +3 h guesses and
+        &quot;earlier today&quot; use demo history too.
       </Txt>
       <Txt variant="small" tone="muted">
         Place names, locations and photos are real and cited on the About page. Opening hours are not verified yet.
@@ -557,52 +550,6 @@ function Toast({ text, onClose }: { text: string; onClose: () => void }) {
 }
 
 /** Slim footer at the end of every app page. */
-export function AppFooter() {
-  const { colors } = useTheme();
-  const router = useRouter();
-  const links: [string, string][] = [
-    ['Help', '/help'],
-    ['Privacy', '/privacy'],
-    ['Terms', '/terms'],
-    ['Credits', '/about'],
-  ];
-  return (
-    <View
-      role="contentinfo"
-      style={{
-        minHeight: layout.footerHeight,
-        flexDirection: 'row',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        justifyContent: 'center',
-        columnGap: space[4],
-        rowGap: 0,
-        paddingHorizontal: space[4],
-        paddingBottom: space[12],
-        paddingTop: space[2],
-        borderTopWidth: 1,
-        borderTopColor: colors.border,
-      }}
-    >
-      {links.map(([label, href]) => (
-        <Pressable
-          key={href + label}
-          accessibilityRole="link"
-          onPress={() => router.navigate(href as never)}
-          style={{ height: touch.min, justifyContent: 'center', paddingHorizontal: space[1] }}
-        >
-          <Txt variant="small" tone="muted">
-            {label}
-          </Txt>
-        </Pressable>
-      ))}
-      <Txt variant="small" tone="subtle" style={{ height: touch.min, lineHeight: touch.min }}>
-        CityPulse demo, not an official service
-      </Txt>
-    </View>
-  );
-}
-
 function BottomTabs({ bottomInset }: { bottomInset: number }) {
   const { colors } = useTheme();
   const router = useRouter();

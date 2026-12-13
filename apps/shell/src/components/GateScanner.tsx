@@ -5,6 +5,7 @@ import {
   api,
   ApiError,
   Button,
+  Card,
   crowd,
   CrowdMeter,
   Disclosure,
@@ -20,6 +21,7 @@ import {
   usePolling,
   useRequest,
   useTheme,
+  PageHeader,
 } from '@citypulse/shared';
 import { cameraScanSupported, Viewfinder } from './Viewfinder';
 
@@ -156,10 +158,9 @@ export function GateScanner() {
 
   const ok = crowd.green.badge[name];
   const last = log[0];
-  const card = { gap: space[4], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface } as const;
 
   const input = (
-    <View style={card}>
+    <Card style={{ gap: space[4] }}>
       <Txt variant="h3" accessibilityRole="header">
         Scan a pass
       </Txt>
@@ -231,7 +232,7 @@ export function GateScanner() {
           <Button label="Scan code" icon={<ScanLine size={18} color={colors.onPrimary} />} onPress={() => scan(token)} loading={busy === 'scan'} disabled={!token.trim() || busy !== null} />
         </View>
       </Disclosure>
-    </View>
+    </Card>
   );
 
   const output = (
@@ -279,7 +280,7 @@ export function GateScanner() {
         )}
       </View>
 
-      <View style={card}>
+      <Card style={{ gap: space[4] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
           <Txt variant="h3" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
             Crowd at {names.get(venue) ?? venue}
@@ -294,7 +295,7 @@ export function GateScanner() {
         {live.status === 'loading' && <LoadingSkeleton blocks={[80]} />}
         {live.status === 'error' && <Txt tone="danger">Can&apos;t load the crowd level.</Txt>}
         {live.status === 'success' && <CrowdMeter state={live.data.crowd} capacity={live.data.capacity} stale={live.stale} />}
-      </View>
+      </Card>
 
       {log.length > 1 && (
         <View style={{ gap: space[2] }}>
@@ -318,14 +319,7 @@ export function GateScanner() {
 
   return (
     <View style={{ gap: space[6] }}>
-      <View style={{ gap: space[1] }}>
-        <Txt variant="eyebrow" color={colors.demo}>
-          Demo tool
-        </Txt>
-        <Txt variant="display" accessibilityRole="header" aria-level={1}>
-          Staff scanner
-        </Txt>
-      </View>
+      <PageHeader eyebrow="Demo tool" title="Staff scanner" subtitle="Check a visitor's pass at the gate" />
 
       <View style={{ gap: space[2] }}>
         <Txt variant="h4" nativeID="venue-label">

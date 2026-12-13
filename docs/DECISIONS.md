@@ -454,3 +454,28 @@ Options, Mongo shape, fonts and the 4 English scripts are in `docs/plans/audio-m
   appears in the tag table. "Indoor/outdoor" was left out: no source says it. Home has "Browse by style"
   (tiles + chips + matching places), Explore has style chips, and all three searches also match tags.
   `tags` defaults to `[]`, so older Mongo documents or cache entries still load. **Re-run `app.seed_mongo`** to copy tags into Mongo.
+
+## D38: Malayalam audio walk (machine translated, needs review), 13 Dec 2026
+
+**What:** The audio player's gear menu has a Language choice: English or Malayalam (Hindi is not
+offered). Only the audio walk changes language; the rest of the app stays English.
+
+- **Text:** the four stop scripts were machine translated from the existing English scripts, with
+  no new facts. Each is stored beside the English text in `data/walks.json` (and the Mongo
+  `audio_stops` copy) with `textStatus: "MACHINE_TRANSLATED"` and
+  `reviewNote: "machine translated, needs review"`. **No person has reviewed them.** A test checks
+  that every number in an English script also appears in its Malayalam version.
+- **Server:** the BFF now serves a language whose text is `HUMAN_REVIEWED` or `MACHINE_TRANSLATED`,
+  and keeps the status in the reply so the app can label it. Anything else still falls back to
+  English with `fallbackFrom` set.
+- **Voice:** the browser speech API with `lang = ml-IN`, using an ml-IN voice if the device has one.
+  If it has none, the subtitles still show and advance on a timer, and the player says "Malayalam
+  voice not available on this device". We never read Malayalam text with an English voice.
+- **Checked on the demo laptop (Windows 11, Chrome):** 21 voices, **none for Malayalam**. Windows
+  has Microsoft Heera and Ravi (English, India) and Zira (English, US). So on this laptop the demo
+  shows Malayalam subtitles only.
+- **Font:** Malayalam text uses the stack Noto Sans Malayalam, Nirmala UI, Kartika, Manjari,
+  Rachana, sans-serif. Noto Sans Malayalam is **not bundled yet**: that needs the package
+  `@expo-google-fonts/noto-sans-malayalam@0.4.2` (MIT and OFL-1.1, checked with `npm view`), which
+  is waiting for approval to install. Until then Windows uses its own Nirmala UI, which displays
+  correctly.

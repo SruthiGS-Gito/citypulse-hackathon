@@ -1,4 +1,4 @@
-import { Activity, BellRing, CircleCheck, CircleX, Clock, Cpu, Gauge, Lightbulb, Play, RotateCcw, ScanLine, TriangleAlert, WifiOff } from 'lucide-react-native';
+import { Activity, BellRing, CircleCheck, CircleX, Clock, Gauge, Lightbulb, Play, RotateCcw, ScanLine, TriangleAlert, WifiOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
 import { View } from 'react-native';
 import {
@@ -24,6 +24,7 @@ import {
   type CrowdLevel,
   type SystemMetrics,
   Page,
+  PageHeader,
 } from '@citypulse/shared';
 import { CacheDemoCard, PipelineCard, SlowGateCard } from './ProofCards';
 
@@ -99,19 +100,13 @@ export function SystemIntelligence() {
   ];
 
   return (
-    <Page gap={space[5]}>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-          <Cpu size={30} color={colors.demo} aria-hidden />
-          <View>
-            <Txt variant="display" accessibilityRole="header">
-              System Intelligence
-            </Txt>
-            <Txt tone="muted">Demo tool: live counters from the BFF, Redis and Postgres</Txt>
-          </View>
-        </View>
-        <LiveChip live={liveOf(metrics.status === 'success' ? metrics : places)} label="Live" />
-      </View>
+    <Page>
+      <PageHeader
+        eyebrow="Demo tool"
+        title="System Intelligence"
+        subtitle="Live counters from the BFF, Redis and Postgres"
+        action={<LiveChip live={liveOf(metrics.status === 'success' ? metrics : places)} label="Live" />}
+      />
       <DemoControls onDone={() => { metrics.reload(); places.reload(); }} />
       <AlertsCard />
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[5] }}>

@@ -1,17 +1,15 @@
 import { useRouter } from 'expo-router';
 import { ChevronRight } from 'lucide-react-native';
 import { Pressable, View } from 'react-native';
-import { GlassCard, space, Txt, useTheme, Page } from '@citypulse/shared';
+import { GlassCard, Page, PageHeader, space, Txt, useTheme } from '@citypulse/shared';
 import { DEMO, SIDEBAR, type NavItem } from '../../nav';
 
 /** Phone "More": the screens that don't fit in the tab bar, plus the demo tools. */
 export default function MoreRoute() {
   const more = SIDEBAR.filter((n) => n.href === '/app/crowdpulse' || n.href === '/app/settings');
   return (
-    <Page gap={space[5]}>
-      <Txt variant="display" accessibilityRole="header">
-        More
-      </Txt>
+    <Page>
+      <PageHeader title="More" />
       <Group items={more} />
       <Txt variant="eyebrow" tone="subtle">
         Demo tools

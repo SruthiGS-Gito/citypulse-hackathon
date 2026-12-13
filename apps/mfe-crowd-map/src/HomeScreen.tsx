@@ -11,13 +11,14 @@ import {
   PrimaryAction,
   space,
   toKmFromCompound,
-  Txt,
   useAttractionsAt,
   useBreakpoint,
   usePrimaryActionClearance,
   useTheme,
   type Attraction,
   type Photo,
+  PageHeader,
+  SectionTitle,
 } from '@citypulse/shared';
 import { BestNowCard } from './home/BestNowCard';
 import { BrowseByStyle } from './home/BrowseByStyle';
@@ -92,13 +93,11 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, photos = [
       <BestNowCard a={best} photo={photoById[best.id]} skip={picks.skip} noData={picks.noData} onOpen={onOpenAttraction} onGetEntry={onGetEntry} onRunDemo={onRunDemo} />
     );
     const mapItems = [best, ...(picks.skip ? [picks.skip] : []), ...picks.more];
-    const map = <MapPreview items={mapItems} noData={picks.noData} onOpen={onOpenAttraction} onOpenMap={tiles.onOpenExplore} height={isWide ? 280 : 220} />;
+    const map = <MapPreview items={mapItems} noData={picks.noData} onOpen={onOpenAttraction} onOpenMap={tiles.onOpenExplore} height={isWide ? 190 : 220} />;
     const three = (
       <View style={{ gap: space[3] }}>
-        <Txt variant="h2" accessibilityRole="header">
-          Also nearby
-        </Txt>
-        <Grid min={isWide ? 320 : 260}>
+        <SectionTitle>Also nearby</SectionTitle>
+        <Grid min={320}>
           {picks.more.slice(0, 3).map((a) => (
             <PlaceCard key={a.id} a={a} photo={photoById[a.id]} onOpen={onOpenAttraction} showStatus={!picks.noData} />
           ))}
@@ -108,7 +107,7 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, photos = [
     body = (
       <>
         {isWide ? (
-          <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'stretch' }}>
+          <View style={{ flexDirection: 'row', gap: space[6], alignItems: 'flex-start' }}>
             <View style={{ flex: 2, minWidth: 0 }}>{card}</View>
             <View style={{ flex: 1, minWidth: 0 }}>{map}</View>
           </View>
@@ -124,15 +123,8 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, photos = [
 
   return (
     <View style={{ flex: 1 }}>
-      <Page gap={space[8]} clearance={isLaptop ? 0 : actionClearance}>
-        <View style={{ gap: space[1] }}>
-          <Txt variant="h4" tone="muted">
-            {greeting()}
-          </Txt>
-          <Txt variant="display" accessibilityRole="header" aria-level={1}>
-            Where should we go right now?
-          </Txt>
-        </View>
+      <Page clearance={isLaptop ? 0 : actionClearance}>
+        <PageHeader eyebrow={greeting()} title="Where should we go right now?" />
         {body}
       </Page>
       {/* Phone: the one primary action floats at the bottom. Laptop: it sits inside the Best card. */}

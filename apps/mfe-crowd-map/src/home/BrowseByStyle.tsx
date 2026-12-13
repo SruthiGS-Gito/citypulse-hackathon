@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { View } from 'react-native';
-import { allTags, Grid, hasTag, photosFor, Segmented, space, Txt, type Attraction, type Photo } from '@citypulse/shared';
+import { allTags, Grid, hasTag, photosFor, Segmented, space, type Attraction, type Photo, SectionTitle } from '@citypulse/shared';
 import { PlaceCard } from './PlaceCard';
 
 /**
@@ -15,9 +15,7 @@ export function BrowseByStyle({ items, photos, onOpen, showStatus }: { items: At
   const matches = items.filter((a) => hasTag(a, tag));
   return (
     <View style={{ gap: space[3] }}>
-      <Txt variant="h2" accessibilityRole="header">
-        Browse by style
-      </Txt>
+      <SectionTitle>Browse by style</SectionTitle>
       <Segmented
         label="Browse by style"
         scroll
