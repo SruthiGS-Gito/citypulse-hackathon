@@ -5,13 +5,13 @@ import {
   api,
   ApiError,
   Button,
-  Card,
+  crowd,
+  GlassCard,
   Chip,
   CrowdMeter,
   ErrorState,
   istTime,
   LoadingSkeleton,
-  palette,
   radius,
   space,
   Txt,
@@ -54,7 +54,7 @@ const REASON_TEXT: Record<string, string> = {
 };
 
 export function GateScanner() {
-  const { colors } = useTheme();
+  const { colors, name } = useTheme();
   const attractions = useRequest((s) => api.attractions(s), []);
   const [venue, setVenue] = useState('sree-chitra-art-gallery');
   const live = usePolling((s) => api.attraction(venue, s), 3000, [venue]);
@@ -127,22 +127,26 @@ export function GateScanner() {
     }
   };
 
+  const ok = crowd.green.badge[name];
   return (
     <View style={{ gap: space[6], maxWidth: 960, width: '100%', alignSelf: 'center' }}>
       <View>
         <Txt variant="eyebrow" color={colors.demo}>
           Demo tools
         </Txt>
-        <Txt variant="display" style={{ marginTop: space[1] }}>
-          Gate scanner
-        </Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], marginTop: space[1] }}>
+          <ScanLine size={30} color={colors.demo} aria-hidden />
+          <Txt variant="display" accessibilityRole="header">
+            Gate Scanner
+          </Txt>
+        </View>
         <Txt tone="muted">
           Calls the real POST /api/v1/scans. Accepted scans go Postgres → CDC → Redpanda → worker → Redis, and the meter
           below updates within a few seconds.
         </Txt>
       </View>
 
-      <Card style={{ gap: space[3] }}>
+      <GlassCard style={{ gap: space[3] }}>
         <Txt variant="bodyStrong" nativeID="venue-label">
           This gate belongs to
         </Txt>
@@ -154,9 +158,9 @@ export function GateScanner() {
             ))}
           </View>
         )}
-      </Card>
+      </GlassCard>
 
-      <Card style={{ gap: space[3] }}>
+      <GlassCard style={{ gap: space[3] }}>
         <Txt variant="h3">Live crowd · {names.get(venue) ?? venue}</Txt>
         <Txt variant="small" tone="subtle">
           Polls the BFF every 3 s. Lines on the bar: amber at 60 %, red at 85 % (it drops back only below 50 % / 75 %).
@@ -164,9 +168,9 @@ export function GateScanner() {
         {live.status === 'loading' && <LoadingSkeleton blocks={[80]} />}
         {live.status === 'error' && <Txt tone="danger">Can't load the crowd level.</Txt>}
         {live.status === 'success' && <CrowdMeter state={live.data.crowd} capacity={live.data.capacity} stale={live.stale} />}
-      </Card>
+      </GlassCard>
 
-      <Card style={{ gap: space[4] }}>
+      <GlassCard style={{ gap: space[4] }}>
         <Txt variant="h3">Scan a ticket</Txt>
         {bookable.length > 0 && (
           <View style={{ gap: space[2] }}>
@@ -212,9 +216,9 @@ export function GateScanner() {
           loading={busy === 'scan'}
           disabled={!token.trim() || busy !== null}
         />
-      </Card>
+      </GlassCard>
 
-      <Card style={{ gap: space[3] }}>
+      <GlassCard style={{ gap: space[3] }}>
         <Txt variant="h3">Simulate rush</Txt>
         <Txt variant="small" tone="muted">
           Creates demo passes and admits them through the same sign → verify → one-transaction scan path. Every entry is
@@ -231,7 +235,7 @@ export function GateScanner() {
           />
           <Button kind="neutral" label="+10 simulated" onPress={() => rush(10)} disabled={busy !== null} />
         </View>
-      </Card>
+      </GlassCard>
 
       <View style={{ gap: space[2] }} accessibilityLiveRegion="polite">
         <Txt variant="h3">Results</Txt>
@@ -248,21 +252,21 @@ export function GateScanner() {
               padding: space[3],
               borderRadius: radius.xl,
               borderWidth: 1,
-              borderColor: e.ok ? palette.emerald[300] : colors.danger,
-              backgroundColor: e.ok ? palette.emerald[50] : colors.dangerSurface,
+              borderColor: e.ok ? ok.border : colors.danger,
+              backgroundColor: e.ok ? ok.bg : colors.dangerSurface,
             }}
           >
-            {e.ok ? <CircleCheck size={22} color={palette.emerald[700]} aria-hidden /> : <CircleX size={22} color={colors.danger} aria-hidden />}
+            {e.ok ? <CircleCheck size={22} color={ok.text} aria-hidden /> : <CircleX size={22} color={colors.danger} aria-hidden />}
             <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="bodyStrong" color={e.ok ? palette.emerald[900] : colors.danger}>
+              <Txt variant="bodyStrong" color={e.ok ? ok.text : colors.danger}>
                 {e.ok ? 'Accepted' : 'Rejected'} · {e.code}
                 {e.simulated ? ' · simulated' : ''}
               </Txt>
-              <Txt variant="small" color={e.ok ? palette.emerald[900] : colors.text}>
+              <Txt variant="small" color={e.ok ? ok.text : colors.text}>
                 {e.message}
               </Txt>
             </View>
-            <Txt variant="small" color={e.ok ? palette.emerald[900] : colors.text}>
+            <Txt variant="small" color={e.ok ? ok.text : colors.text}>
               {Math.round(e.roundTripMs)} ms{e.serverMs !== undefined ? ` (server ${e.serverMs} ms)` : ''}
             </Txt>
           </View>

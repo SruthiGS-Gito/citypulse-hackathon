@@ -28,10 +28,10 @@ export function CrowdMeter({
   /** true when the latest poll failed and this is the last good answer */
   stale?: boolean;
 }) {
-  const { colors } = useTheme();
+  const { colors, name } = useTheme();
   const now = useNow(1000);
   const pct = state.percent ?? 0;
-  const fill = state.level ? crowd[state.level].solid : colors.borderStrong;
+  const fill = state.level ? crowd[state.level].fill[name].solid : colors.borderStrong;
   const hasData = state.status !== 'NO_RECENT_DATA' && state.level !== null;
 
   const summary = hasData

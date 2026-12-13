@@ -1,0 +1,13 @@
+# Local checks before each commit. Set up once:  hackathon-env/Scripts/pip install -r requirements-ci.txt
+#                                                 hackathon-env/Scripts/pre-commit install
+# Versions pinned to the exact tags checked on 2026-12-13 (same ruff as CI and requirements.txt).
+repos:
+  - repo: https://github.com/astral-sh/ruff-pre-commit
+    rev: v0.17.7  # MIT
+    hooks:
+      - id: ruff-check  # lint; each folder's ruff.toml applies (bff/, services/occupancy-worker/)
+        files: ^(bff|services|tools)/.*\.py$
+  - repo: https://github.com/gitleaks/gitleaks
+    rev: v8.30.1  # MIT; scans only the staged changes, redacted output
+    hooks:
+      - id: gitleaks

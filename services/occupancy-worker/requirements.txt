@@ -5,6 +5,7 @@ redis==8.2.0
 pymongo==4.20.3
 pydantic==2.14.4
 pydantic-settings==2.16.4
+jsonschema==4.26.0  # MIT; contract check for every gate.scans event (docs/contracts), added 2026-12-13
 # Dev / test
 pytest==9.2.0
 ruff==0.17.7

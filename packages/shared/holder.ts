@@ -38,3 +38,16 @@ export function getHolderId(): string {
   s?.setItem(KEY, id);
   return id;
 }
+
+/**
+ * Start fresh on this device: forget the random id. Passes bought with the old id stay on the
+ * server (no personal data) but no longer show here. The next request creates a new id.
+ */
+export function resetHolderId(): void {
+  memory = null;
+  try {
+    storage()?.removeItem(KEY);
+  } catch {
+    /* storage blocked: memory reset is enough for this session */
+  }
+}

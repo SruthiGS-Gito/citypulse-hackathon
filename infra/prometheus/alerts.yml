@@ -1,0 +1,23 @@
+# Alert rules. State is shown on the System Intelligence screen via GET /api/v1/system/alerts.
+groups:
+  - name: citypulse
+    rules:
+      - alert: ScanLatencyP95High
+        # p95 of server-side scan validation time over the last 5 minutes, above 150 ms.
+        # 0.15 s is a histogram bucket edge, so the threshold is exact, not interpolated.
+        expr: histogram_quantile(0.95, sum by (le) (rate(citypulse_scan_latency_seconds_bucket[5m]))) > 0.15
+        for: 1m
+        labels:
+          severity: warning
+        annotations:
+          summary: "Gate scan p95 latency is above 150 ms for 1 minute"
+
+      - alert: NoCrowdData
+        # No attraction has had recent crowd data for 10 minutes (worker, CDC or gates down,
+        # or simply no scans). Counts the same "no recent data" rule the app shows.
+        expr: citypulse_attractions_with_crowd_data == 0
+        for: 10m
+        labels:
+          severity: warning
+        annotations:
+          summary: "No crowd data from any attraction for 10 minutes"

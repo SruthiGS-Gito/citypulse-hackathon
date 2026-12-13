@@ -1,15 +1,26 @@
 import { Sparkles } from 'lucide-react-native';
 import { View } from 'react-native';
+import { useSimulatedSourcesActive } from '../sources';
 import { useTheme } from '../theme';
 import { radius, space } from '../tokens/layout';
 import { Txt } from './Txt';
 
 /**
- * Honesty label. Shown next to every crowd value.
+ * Honesty label, derived from the data's source (D34): shown while an enabled crowd source is
+ * simulated (GET /api/v1/sources), or when `simulated` says this value came from one.
  * `freshness` says where the number came from.
  */
-export function SimulatedChip({ freshness = 'From simulated gate scans' }: { freshness?: string }) {
+export function SimulatedChip({
+  freshness = 'From simulated gate scans',
+  simulated,
+}: {
+  freshness?: string;
+  /** per-value override, e.g. isSimulatedCrowd(place.crowd) */
+  simulated?: boolean;
+}) {
   const { colors } = useTheme();
+  const active = useSimulatedSourcesActive();
+  if (!(simulated ?? active)) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
       <View

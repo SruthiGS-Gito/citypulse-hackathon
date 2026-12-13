@@ -242,3 +242,208 @@ Options, Mongo shape, fonts and the 4 English scripts are in `docs/plans/audio-m
 - **Live crowd meter** (shared `CrowdMeter`): level (colour + icon + word), a percent bar with the 60 % / 85 % lines, "updated N s ago", estimated occupancy/capacity, confidence, a Simulated label when relevant, "No recent data" when the BFF says so, and "Connection lost" when a poll fails (the last value is kept but marked). Home and the Scanner poll every 3 s (shared `usePolling`). Home now has a "Live crowd now" list too.
 - **Verified (end-to-end run):** Kuthiramalika (capacity 150): 89 simulated entries → 59.3 % green. One real scan (39 ms round trip, 31 ms in the BFF) → 60.0 % amber, seen 0.5 s later. Re-scanning the same token gave `ALREADY_USED`. The web bundle builds (`expo export`). **Not verified by us:** clicking through in a browser. That's the user's first demo run.
 - Not built (as instructed): Explore, Audio, live photo reports.
+
+## D25: Home redesign (layout from ChatGPT mockups, our own content)
+- Layout only was taken from two ChatGPT mockups (docs/design/*.png, git-ignored). None of their photos, ratings, reviews, visitor photos or chat robot were used.
+- Home now has: an illustrated hero ("Discover Thiruvananthapuram at the right time"), an SVG map with the 12 places, a CrowdPulse card, a "Consider nearby" suggestion within 5 km, and four tiles (Pass, Audio walk, Plan my visit, Explore). "Plan my visit" opens a new /plan route that reuses PlanMyTime.
+- The map draws no tiles and makes no network calls. Distances from the Museum compound are square-rooted, then overlapping pins are pushed apart, so the panel says "Approximate positions, not to scale". Pins are grey when there is no recent data. Each pin has a colour, an icon and a screen-reader word, and the callout and legend show the word.
+- "Recent entries (45 min)" is the worker's sliding-window count, and the CrowdPulse percent is that count ÷ capacity.
+- Photos: the hero is an original illustration until openly licensed Commons photos are approved. No hotlinking.
+
+## D26: Home matched to the desktop mockup layout
+- Hero: a bundled Commons photo (Napier Museum or Kanakakkunnu Palace, switching each day) under a dark gradient. It has a local search box that filters the attraction list already loaded (no network call) and a "CityPulse Live, updated Xs ago" chip. The chip uses the real time of the last successful poll and turns red when a poll fails.
+- Map: callouts showing the name and crowd badge (colour, icon, word) on 3 places: the one you tapped, the busiest, and the quieter suggestion, then the next busiest. Other places are small dots, with a legend, 4 zoom steps and a "View full map" link to Explore. To fill the panel, x and y may stretch differently (at most 2× apart), so the 5 km ring is drawn as an ellipse. The panel still says "Approximate positions, not to scale".
+- CrowdPulse shows a ring in the crowd colour, the level word and percent, a confidence bar (high/medium/low = full/two-thirds/one-third), last updated, "based on N recent entries" (the 45-min window count) and a "Consider visiting nearby" row. With no data it shows a grey dashed ring and a "Run simulated rush" button. The button sends enough entries for 65% of capacity, so the level reads "Busy", capped at 200. It calls the existing /demo/rush endpoint. The gate key stays in the shell (.env.local); the MFE only gets a callback.
+- When no place has data, the featured place is the one nearest the Museum compound instead of an arbitrary one.
+- The sidebar has a "Your next stop" card (your next booked pass and its live level), and Demo tools are folded away. The app now starts in the dark theme; the toggle still switches to light.
+- Checked with headless Chrome at 1440×900: the hero, map and CrowdPulse all fit above the fold.
+
+## D27: Full visual redesign (dark glass design system), 12 Dec 2026
+
+**What.** All screens rebuilt on one token set (`packages/shared/tokens`): navy-to-indigo background, translucent glass cards (white 7%, 1px white 12% border, 20px radius, blur on web), cyan accent, dark by default with light mode kept. One sans-serif font: Inter (`@expo-google-fonts/inter@0.4.3`, MIT code, OFL-1.1 font). Fraunces and Plus Jakarta Sans were removed. The layout follows the three mockups in `docs/design/` (git-ignored); their photos, ratings, reviews, robot chat and visitor photos were not copied.
+
+**Crowd words.** The API still says green/amber/red. The UI now says "Low crowd", "Moderate" and "High crowd", and "No recent data" (short: Unknown) in grey. Every badge keeps colour, icon and word. Map dots show colour and icon; their word is in the callouts, the legend and the screen-reader label.
+
+**New screens.** Home (hero, Top Picks, map, CrowdPulse card), Explore (full map, filters, callout card), Attraction detail (Overview / Crowd trend / Nearby), CrowdPulse (ring gauge, trend chart, recent entries), CityPass (ticket card), Audio Walk, System Intelligence, Settings, More. AI chat, Contribute photo and My Journey are left out on purpose, with no links to them.
+
+**New data behind them (all real, nothing invented).**
+- The worker stores crowd samples in `crowd:hist:{id}` (Redis sorted set): one on every change, otherwise at most one a minute, kept for 3 hours. `GET /api/v1/attractions/{id}/history` returns the last hour plus the 10 most recent entry times (no event ids). The trend is "increasing" or "decreasing" when the level moved 5 points or more over 15 minutes, otherwise "steady"; it needs 2 samples spread over at least 5 minutes.
+- The BFF counts validations in `metrics:scans` (total, accepted, rejected, per reason) and keeps the last 500 server-side check times in `metrics:scan_ms`. `GET /api/v1/system/metrics` (demo tools only) returns those, a nearest-rank p95, and the scan row counts from Postgres. The counters reset when Redis is wiped.
+
+**Honest approximations.**
+- Walk time = straight-line distance × 1.3 (detour) at 4.5 km/h. Over 5 km shows "Day trip" (D13).
+- Opening hours are shown as "not verified yet" until they are checked on official sites.
+- The Audio Walk has no recorded audio: Play runs a timed read-along at ~150 words a minute, and the screen says so. "Text saved offline" means the walk JSON is kept in the browser's localStorage and used when the server can't be reached; it is web-only for now.
+- The System Intelligence insights are sentences built from the numbers on the screen, not predictions.
+- Photos: only the two approved Wikimedia Commons photos, credited (docs/SOURCES.md); everything else uses a gradient placeholder.
+
+## D28: UX and accessibility pass, 13 Dec 2026
+
+- **No dark patterns:** no countdown pressure, streaks, scarcity or guilt wording (copy searched). The one notice is calm, dismissible and true.
+- **One primary action per screen, same place:** the shared `PrimaryAction` sits full width at the bottom on phone (thumb reach) and bottom-right on laptop. Home: "Show my QR" when a booked pass exists (one tap to the QR), otherwise "Book a timed pass". Attraction detail: "Book timed entry" (pre-selects the place on CityPass). CityPass keeps its payment button at the end of the booking form, which now comes before Benefits on phone. Audio's Play is the primary there. The Home demo button ("Run simulated rush") was demoted to a neutral style.
+- **Tap targets ≥ 44 px:** map pins got a 44 px hit area around the visible dot; zoom buttons, clear/close, "Copy token", "Show as table", tabs, tiles and language chips were raised to 44. `hitSlop` is not used, because React Native Web ignores it.
+- **Focus:** a 3 px focus ring (`focusRing` token) on every focusable control on web, including the search fields.
+- **Text labels on icons:** Back, Close, Dismiss, Play/Pause/Previous/Next, Zoom and the theme toggle now show words. The clear-search "×" keeps an accessible name only.
+- **Contrast (WCAG AA), both themes:** 113 token pairs computed (translucent colours composited over their real surface). The 9 that failed were fixed: light textMuted/textSubtle one step darker, light accent cyan-800, light demo amber-800, and crowd fill colours now per theme (`fill.light` / `fill.dark`), so dots and rings reach 3:1 and their icons are readable. Hero text on photos is only approximated (photo plus navy scrim).
+- **"Quieter slot opened nearby" (Home):** shown only when (1) a place is Moderate or High now, (2) another place within 5 km is Low now and not a day trip, and (3) that place's stored history shows Moderate or High within the last 30 minutes. The rule is `quieterDrop()` in `packages/shared/quieter.ts`.
+
+## D29: Labelled map, demo reset and scenario, consistent demo screens, 13 Dec 2026
+
+- **Explore map:** every pin is labelled with its name and crowd word, next to the coloured dot with its icon. Moderate, High and the selected place get the larger callout; the rest get a compact label placed greedily (10 candidate spots, crowded pins first). Pins are larger (24 px, 34 px for highlighted ones). The dashed 5 km oval was removed. The audio walk is drawn as a dotted line through its stops and listed in the legend. On phone the Museum-compound cluster can still overlap at zoom 1; zooming in separates it.
+- **Gate Scanner** now uses glass cards and theme tokens (accepted results use the theme's Low-crowd badge colours), so it follows dark and light like every other screen. System Intelligence already did.
+- **Reset demo** (`POST /api/v1/demo/reset`, gate key, demo tools only, rate-limited): deletes `crowd:*`, `occupancy:*` and `metrics:*` from Redis with SCAN. It keeps `seen:*` (dedupe, so replays still count once), the rate-limit buckets and every Postgres row. The UI asks for a second tap.
+- **Run demo scenario** (`POST /api/v1/demo/scenario`): resets, then admits simulated entries through the real scan path (and so CDC): Napier Museum 90 % (High), Sree Chitra Art Gallery 70 % (Moderate), Keralam Museum 25 % and Kuthiramalika 30 % (Low). Every other place stays at no recent data. The shares sit at least 3 points clear of the thresholds. All entries are flagged simulated.
+- **Tests:** reset is tested on Redis DB 15, never DB 0. Endpoint tests use content with only the test venue, so they cannot change live data. (An earlier draft of that test used the full content and ran the real scenario once against the live stack; that is how the mistake was found.) The scan rate-limit test now sends 60 requests instead of 25: at ~20 ms a request the 10/s refill kept up with 25, so the test was timing-dependent. The limiter itself was fine.
+- **Screenshots** now go to a scratch folder outside the repo; the script refuses an output path inside it. `docs/design/screens/` and `docs/design/cdp-prof-*/` stay git-ignored.
+
+## D30: CI, security scans, Prometheus metrics and alerts, 13 Dec 2026
+
+- **CI** (`.github/workflows/ci.yml`, on push and pull_request). Action tags checked to exist: checkout, setup-python and setup-node @v7, codeql-action @v4. Jobs: ruff and pytest for BFF and worker (Postgres and Redis service containers, so integration tests run), typecheck and web build, pip-audit plus `npm audit --audit-level=high`, Bandit, CodeQL, gitleaks, and promtool rule tests.
+  - pip-audit has no severity threshold, so any known vulnerability fails, which is stricter than "high". On 2026-12-13: pip-audit clean; npm audit had 7 moderate and 0 high (passes).
+- **CodeQL licence:** the CodeQL CLI terms cover public repos (or private ones in organisations with GitHub Advanced Security). Our repo is private and personal, so the CodeQL job runs only while the repo is public. **Bandit** (Apache-2.0, PyCQA) always runs and carries the seeded-issue demo.
+- **gitleaks:** `gitleaks-action` v2+ is not MIT; it needs a licence key for organisations and sends repo name and owner to a licence service. CI instead runs the MIT gitleaks release binary, SHA-256-verified. A local run on 2026-12-13 found no leaks in git history; working-tree hits were only in git-ignored files (venv, `.env`, `.env.local`).
+- **Seeded issue:** `ci-demo/seeded_issue.py` (SQL string concatenation, Bandit B608 / CodeQL py/sql-injection). It is never imported: the folder name isn't importable and the module raises on import. Demo steps are in `docs/CI-DEMO.md`.
+- **Bandit on our code:** it flagged the new `urlopen` in the alerts endpoint (B310). The function now rejects non-http(s) URLs itself; the URL comes from settings only. Marked `# nosec B310` with that reason.
+- **Metrics:** `GET /metrics` is Prometheus text format, written by hand (no new dependency). Values come from Redis, so all BFF processes agree:
+  - `citypulse_scan_latency_seconds` histogram (real scans; 0.15 s is a bucket edge, so the 150 ms alert is exact)
+  - `citypulse_scans_total{result,reason}`, plus a separate `citypulse_simulated_entries_total`
+  - `citypulse_cache_requests_total{cache=crowd|content,result=hit|miss}`. A crowd hit is a fresh value; a miss is absent or stale. Scrapes don't count.
+  - `citypulse_crowd_data_age_seconds{attraction}`, `citypulse_crowd_newest_data_age_seconds` (+Inf if none), `citypulse_attractions_with_crowd_data`
+  - Counts only, no personal data. Demo reset clears these counters, which Prometheus treats as a counter reset.
+- **Prometheus** (`prom/prometheus:v3.17.0`, Apache-2.0) in compose, scraping the host BFF via `host.docker.internal`. Alert rules:
+  - `ScanLatencyP95High`: p95 over 5 min > 150 ms, for 1 m.
+  - `NoCrowdData`: no attraction with recent data, for 10 m. Uses `for: 10m` on the current value rather than the newest-age gauge, so a fresh reset doesn't fire at once.
+  - Both are unit-tested with `promtool test rules` (`infra/prometheus/alerts_test.yml`), locally and in CI.
+- **System Intelligence** shows each rule's live state (OK / Pending / Firing, with colour, icon and word) from Prometheus, via `GET /api/v1/system/alerts`. It says "unreachable" honestly when Prometheus is down.
+
+## D31: Proof features (cache, alert, pipeline), native bundles, layout fixes, 13 Dec 2026
+
+- **Cache proof:** `X-Cache` and `X-Response-Ms` headers on the attraction endpoints. CORS exposes them so the browser can read them.
+  - On `/attractions` and `/attractions/{id}`, X-Cache is the content cache: HIT from Redis, MISS read from MongoDB, BYPASS in file mode.
+  - On `/history`, X-Cache is HIT when a fresh crowd value is in Redis and MISS when there is no recent data.
+  - The *Run cache demo* button evicts the content cache (`POST /api/v1/demo/cache/evict`, gate key), then reads twice: a real MISS, then a HIT. Hit ratios come from the `metrics:cache` counters.
+- **Alert proof:** `POST /api/v1/demo/slow-gate {on}` (demo tools + gate key) sets `demo:slow_gate`, which expires after 15 min, so a forgotten switch turns itself off.
+  - While it is set, every scan validation sleeps 200 ms inside the timed section, so the real latency histogram shows it.
+  - Simulated entries now record their validation time in a separate `source="simulated"` histogram series. Gate scans are `source="gate"`.
+  - The p95 alert sums both, so *Send 40 simulated scans* can push p95 past 150 ms and the alert goes Pending, then Firing. *Restore* deletes the switch, and Reset demo deletes it too.
+- **Pipeline proof:** for each counted event the worker writes `processed_at` on `crowd:{aid}` and pushes `{ms, sim, t}` to `metrics:pipeline_ms` (last 200 events). `ms` is processedAt − scannedAt, which is real BFF and worker timestamps on one machine, so there's no clock skew. System Intelligence shows the last value, median and p95. **The worker must be restarted** to pick this up.
+- **Cross-platform:** `npx expo export --platform android` and `--platform ios` both pass and produce Hermes bytecode bundles (5.6 MB each). No APK/IPA was built and nothing ran on a device: these are JavaScript bundles only.
+- **Layout:**
+  - The primary action is inline (its own right-aligned row under the content) on laptop and floating only on phone, so it no longer covers Home content on laptop.
+  - Map labels whose best spot would still overlap are left out. A "N names hidden … zoom in or tap a pin" note appears instead. Those pins keep colour and icon, and the word is in the tap card and screen-reader label.
+  - Labels also avoid the zoom controls and the legend.
+- **Docs:** `docs/ARCHITECTURE.md` covers the hero flow, four decisions with rejected options, and known limits.
+
+## D32: Parent-first Home, 13 Dec 2026
+
+- **Layout:** Home now has a greeting, "Where should we go right now?", one large card, three place cards and a 4-pin map preview with "Open map", then the tiles and one "Simulated data" chip. The other screens are unchanged, except that the CrowdPulse screen gains the legend and the level thresholds.
+- **The big card:**
+  - It recommends the quietest place with live data that is walkable (within 5 km, not a day trip, not flagged `UNVERIFIED_CLOSED`).
+  - The seed data has no opening hours, so **no place carries that flag today**. The filter is ready for when one does.
+  - Under the card, "Skip for now" names the busiest Busy or Packed place.
+- **Words on Home only:** Quiet, Busy and Packed, with the usual colour and icon. No percent, confidence or timestamps.
+  - The queue sentence is a general expectation from the level ("Expect a short queue"), **not a measured wait**. We have no queue data, so Home shows no minutes.
+- **No live data:** the card becomes "A good place to start" with "Usually quieter before 11 AM", marked as a general tip, not live data. The place cards show walk time only.
+  - "See how it works" runs the existing simulated scenario (shown only when the demo key is set).
+- **Primary action:** "Get timed entry" opens the pass screen for that place. It is inside the card on laptop and floats at the bottom on phone. When a pass is booked, a "Show my QR" chip sits next to the greeting (one tap).
+- Old Home pieces (HeroBanner, CrowdPulseCard, LivePulseStrip, MapPanel, SearchResults) are no longer used; they were not deleted.
+
+## D33: Real tile map, verified coordinates, Directions, read-aloud audio, calm light theme, time selector, 13 Dec 2026
+
+- **Map (web):** Explore and the Home preview use Leaflet 1.9.4 (BSD-2-Clause) with OpenStreetMap
+  tiles. We follow the OSM tile policy: HTTPS tile URL, visible "© OpenStreetMap contributors"
+  attribution with a "Report a map issue" link, normal browser Referer, no prefetching or offline
+  tile download. react-leaflet was rejected: its v5 licence (Hippocratic-2.1) is not open source.
+  The phone app keeps the drawn schematic map (no native map library installed).
+- **Coordinates:** 10 places were checked against Wikipedia / OpenStreetMap (sources S17–S26 in
+  `docs/SOURCES.md`). Only verified places are drawn on the map. Kuthiramalika and Priyadarshini
+  Planetarium are listed under the map as "Location not verified".
+- **Directions:** opens Google Maps with the place *name* plus "Thiruvananthapuram"
+  (`google.com/maps/dir/?api=1&destination=…`, the documented Maps URLs format), so Google finds the
+  place itself rather than trusting our coordinates.
+- **Audio:** the browser's built-in speech (SpeechSynthesis) reads each stop sentence by sentence;
+  the current sentence is highlighted. If the browser has no speech, a timer at 2.5 words/second
+  moves the highlight instead. Voice quality varies by device and the screen says so.
+- **Light theme:** off-white background, white cards, dark grey text, one blue accent; crowd colours
+  only on badges and pins. A script checked 102 text/background pairs in both themes against WCAG AA:
+  0 failures.
+- **Time selector (Now, +1 h, +2 h, +3 h, Earlier today):** "Earlier today" shows each place's busiest
+  hour so far, counted from stored scans (no estimate). +1..3 h is a simple forecast: timed passes
+  already booked for then, plus the usual number of entries at that time on earlier days (or today's
+  average if no earlier day exists). It is labelled "Predicted from simulated history" with a one-line
+  "why". Rejected: a statistical model; there is too little (and only simulated) history to fit one.
+
+## D34: Pluggable data sources, event contract, dead-letter topic, purge tool, 13 Dec 2026
+
+(Requested as "D26"; D26 was already used, so this is D34.)
+
+- **Contract:** `docs/contracts/gate-scan.v1.json` (JSON Schema) defines the gate.scans event:
+  `schemaVersion`, `id`, `attractionId`, `occurredAt`, `source` (simulated / gate_scan / partner_api /
+  visitor_report), optional `gateId` and `requestId`. No pass or holder id.
+- **Worker** validates every event (jsonschema 4.26.0, MIT). An event that breaks the contract is not
+  counted: it goes to topic `gate.scans.dlq` with a reason (SCHEMA, NOT_JSON, KEY_MISMATCH, …) and is
+  counted in Redis, exposed as `citypulse_dlq_events_total`.
+- **Database:** `scans.source` column. Migration `infra/postgres/migrations/002_scan_source.sql`
+  backfilled the live data (1,400 simulated rows → 'simulated', 1 gate scan → 'gate_scan'). The old
+  `simulated` column is kept and kept in step, for compatibility.
+- **Label from source:** the worker stores which sources are in each place's window; the app shows
+  "Simulated data" when `GET /api/v1/sources` says a simulated source is enabled, or when a value's
+  sources include `simulated`. While unknown (loading, offline) the label stays: honest by default.
+- **Adapters:** `bff/app/sources/`: one interface, the simulator (today's demo, moved behind it) and two
+  placeholders whose docstrings state the contract they must meet. `CROWD_SOURCES` (default
+  `simulator`) chooses; with the simulator off, demo rush answers 409 SOURCE_DISABLED.
+- **Purge:** `tools/purge_simulated.py` is a dry run unless `--yes`. Kept on purpose: passes, real gate
+  scans, dedupe markers, and events already in Kafka. Steps to go live: `docs/DATA-SOURCES.md`.
+- **Breaking change:** events in the old shape (eventId / scannedAt / simulated) now go to the DLQ.
+  The running worker must be restarted together with the BFF.
+
+## D35: Pre-commit, Dependabot, PR template, CODEOWNERS, correlation id, runbook, roadmap, 13 Dec 2026
+
+- **Pre-commit 4.7.0 (MIT):** ruff-check v0.17.7 and gitleaks v8.30.1 on every commit, once
+  `pre-commit install` is run (README). Both passed on the whole repo; the hook was not installed
+  for you, because you do the commits.
+- **Dependabot:** weekly PRs for pip (bff, worker, CI tools), npm (Expo packages grouped so the SDK
+  moves together) and GitHub Actions.
+- **PR template** (what changed, how tested, risk) and **CODEOWNERS** (one owner).
+- **Correlation id:** the BFF makes a fresh `X-Request-Id` for every request (a client-sent value is
+  ignored so nobody can forge ids into our logs), returns it in the header, writes it into the scan's
+  outbox event (`requestId`), and the worker logs it. Logs from both are one JSON object per line.
+- **Docs:** `docs/RUNBOOK.md` (both alerts: meaning, checks, fixes), `docs/ROADMAP.md`
+  (Must / Should / Later and a Definition of Done).
+
+## D36: Report crowd (visitor reports), 13 Dec 2026
+- **What a visitor sends:** one word, Quiet / Busy / Packed, for one place. That's all. No photo is
+  taken, uploaded or stored (this replaces the photo idea in D19 and `docs/plans/crowd-reports.md`;
+  no camera or people-counting model is installed). No location, no free text, no client time:
+  the request model forbids extra fields, so a photo, coordinates or a timestamp get 422 and nothing is kept.
+- **Time:** the server's clock when the report arrives. **Expiry:** 45 minutes; older reports are
+  never returned. Empty state: "No recent visitor reports".
+- **Stored (Redis, one sorted set per place, key expires 45 min after the last report):** random
+  report id, word, level, server time, `source = "visitor_report"`. **Not** the device id.
+- **Rate limits:** token bucket per client IP (5, then 1 a minute) and one report per visitor per
+  place per 30 minutes. That second key is an HMAC-SHA256 of device id + place, so it can't be
+  turned back into the device id; it expires after 30 minutes.
+- **Not mixed into the crowd level (honest scope):** the app shows "Visitors say: Busy, 3 reports"
+  next to the gate-scan level. Fusing reports into the level (bounded, decaying, D19) is future work;
+  the `visitor_report` source adapter stays a placeholder. Fraud: limits reduce it, they don't stop it.
+- Endpoints: `POST` / `GET /api/v1/attractions/{id}/crowd-reports`. Tests: `bff/tests/test_reports.py`
+  (no Docker needed).
+
+## D37: Photo galleries, taste browsing by verified tags, lazy images, 13 Dec 2026
+- **Photos:** 32 Commons candidates for 11 places are listed in `docs/SOURCES.md` ("Photo candidates"). We read
+  their metadata through the Commons API, but **nothing is downloaded** until the user approves. Sree Chitra Art
+  Gallery has no open-licence photo, so it keeps an illustration. Approved photos will go in
+  `apps/shell/assets/photos` (≤1600 px, JPEG/WebP) and in `apps/shell/src/photos.ts`, cover photo first. Never hotlinked.
+- **Gallery** (`packages/shared/ui/Gallery.tsx`): fixed-ratio box, swipe (touch) or arrow buttons (44 px),
+  dots, thumbnails on the place page, and a fullscreen viewer (whole photo, ←/→/Esc, focus on Close). The
+  viewer always shows the credit "Author, Licence, Wikimedia Commons", linked. Places with no photo show a
+  labelled illustration and no credit. On a card, the gallery sits next to the card's "open" button, not
+  inside it, so controls are never nested.
+- **Lazy loading:** on web, `CoverPhoto.web.tsx` renders `<img loading="lazy" decoding="async" alt>` with
+  object-fit (it reads React Native Web's internal asset registry; if that ever changes, the build fails
+  loudly). Native keeps RN `Image`. Every card image now sits in a fixed-ratio box (16:9, 4:3 or 1:1).
+- **Tags:** 1–3 per place in `data/attractions.json` (`label`, `kind`, `source`). Each one cites a row in
+  SOURCES.md with a verbatim quote. A test checks that every tag's source is listed and that the label
+  appears in the tag table. "Indoor/outdoor" was left out: no source says it. Home has "Browse by style"
+  (tiles + chips + matching places), Explore has style chips, and all three searches also match tags.
+  `tags` defaults to `[]`, so older Mongo documents or cache entries still load. **Re-run `app.seed_mongo`** to copy tags into Mongo.

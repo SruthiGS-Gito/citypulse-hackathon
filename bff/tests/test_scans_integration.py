@@ -10,6 +10,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 from datetime import UTC, datetime, timedelta
 
+import jsonschema
 import psycopg
 import pytest
 import redis
@@ -17,6 +18,7 @@ from fastapi.testclient import TestClient
 
 from app import qr, tickets
 from app.clients import pg_conn, redis_client
+from app.contract import gate_scan_v1
 from app.main import app, get_content, get_limiter
 from app.ratelimit import RateLimiter
 from tests.conftest import GATE_KEY, TEST_ATTRACTION, TEST_SECRET, test_content
@@ -97,11 +99,15 @@ def test_buy_pass_validates_input(client, holder):
         hours=2
     )
     assert _code(_buy(client, holder, slot=later.isoformat())) == "BAD_SLOT"  # not on the hour
-    res = client.post("/api/v1/passes", json={"attractionId": TEST_ATTRACTION,
-                                              "slotStart": _current_slot()})
+    res = client.post(
+        "/api/v1/passes", json={"attractionId": TEST_ATTRACTION, "slotStart": _current_slot()}
+    )
     assert res.status_code == 422  # missing X-Holder-Id
-    res = client.post("/api/v1/passes", headers={"X-Holder-Id": "not-a-uuid"},
-                      json={"attractionId": TEST_ATTRACTION, "slotStart": _current_slot()})
+    res = client.post(
+        "/api/v1/passes",
+        headers={"X-Holder-Id": "not-a-uuid"},
+        json={"attractionId": TEST_ATTRACTION, "slotStart": _current_slot()},
+    )
     assert res.status_code == 422
 
 
@@ -127,24 +133,30 @@ def test_scan_admits_once_then_already_used(client, holder):
 
 def test_scan_writes_scan_and_outbox_rows_together(client, holder):
     body = _buy(client, holder).json()
-    assert _scan(client, body["qr"]["token"]).status_code == 200
+    res = _scan(client, body["qr"]["token"])
+    assert res.status_code == 200
+    rid = res.headers["X-Request-Id"]
     with pg_conn() as conn:
-        n_scans = conn.execute(
-            "SELECT count(*) FROM scans WHERE pass_id = %s", (body["passId"],)
-        ).fetchone()[0]
-        scanned_at = conn.execute(
-            "SELECT scanned_at FROM scans WHERE pass_id = %s", (body["passId"],)
-        ).fetchone()[0]
+        rows = conn.execute(
+            "SELECT scanned_at, source FROM scans WHERE pass_id = %s", (body["passId"],)
+        ).fetchall()
         event = conn.execute(
             "SELECT aggregatetype, aggregateid, type, payload FROM outbox "
-            "WHERE aggregateid = %s AND payload->>'scannedAt' = %s",
-            (TEST_ATTRACTION, scanned_at.astimezone(UTC).isoformat().replace("+00:00", "Z")),
+            "WHERE aggregateid = %s AND payload->>'requestId' = %s",
+            (TEST_ATTRACTION, rid),
         ).fetchone()
-    assert n_scans == 1
+    assert len(rows) == 1
+    scanned_at, source = rows[0]
+    assert source == "simulated"  # the test helper flags its scans simulated
     assert event is not None
     assert event[:3] == ("gate.scans", TEST_ATTRACTION, "GateScanAccepted")
+    payload = event[3]
+    # contract gate-scan.v1, with the same correlation id as the HTTP response
+    jsonschema.validate(payload, gate_scan_v1())
+    assert payload["occurredAt"] == scanned_at.astimezone(UTC).isoformat().replace("+00:00", "Z")
+    assert (payload["source"], payload["requestId"]) == ("simulated", rid)
     # No personal link in the event: no pass id, no holder id.
-    assert body["passId"] not in str(event[3]) and holder not in str(event[3])
+    assert body["passId"] not in str(payload) and holder not in str(payload)
 
 
 def test_tampered_token(client, holder):
@@ -207,7 +219,7 @@ def test_concurrent_double_scan_admits_exactly_one(services, holder):
         with pg_conn() as conn:
             barrier.wait()
             try:
-                tickets.admit(conn, claims, gate_id=f"pytest-gate-{i}", simulated=True)
+                tickets.admit(conn, claims, gate_id=f"pytest-gate-{i}", source="simulated")
                 return "admitted"
             except tickets.Rejected as e:
                 return e.code
@@ -218,16 +230,19 @@ def test_concurrent_double_scan_admits_exactly_one(services, holder):
     assert results.count("admitted") == 1, results
     assert results.count("ALREADY_USED") == n - 1, results
     with pg_conn() as conn:
-        assert conn.execute(
-            "SELECT count(*) FROM scans WHERE pass_id = %s", (row.id,)
-        ).fetchone()[0] == 1
+        assert (
+            conn.execute("SELECT count(*) FROM scans WHERE pass_id = %s", (row.id,)).fetchone()[0]
+            == 1
+        )
 
 
 # ---------- Rate limiting (token bucket) ----------
 
 
 def test_scan_endpoint_is_rate_limited_per_gate(client):
-    codes = [_scan(client, "v1.nope", gate="pytest-burst").status_code for _ in range(25)]
+    # Bucket: capacity 20, refill 10/s. Send 60 so the bucket drains even if each request
+    # takes ~20 ms (25 requests did not: the refill kept up). The first 20 always get through.
+    codes = [_scan(client, "v1.nope", gate="pytest-burst").status_code for _ in range(60)]
     assert codes[:20] == [422] * 20  # bucket capacity 20: these reach token validation
     assert 429 in codes[20:]
 
@@ -269,3 +284,17 @@ def test_scan_reports_server_time(client, holder):
     token = _buy(client, holder).json()["qr"]["token"]
     body = _scan(client, token).json()
     assert body["serverMs"] >= 0
+
+
+def test_system_metrics_count_accepted_and_rejected_scans(client, holder):
+    before = client.get("/api/v1/system/metrics").json()
+    token = _buy(client, holder).json()["qr"]["token"]
+    assert _scan(client, token).status_code == 200
+    assert _code(_scan(client, token)) == "ALREADY_USED"
+    after = client.get("/api/v1/system/metrics").json()
+    assert after["simulated"] is True
+    assert after["scans"]["accepted"] == before["scans"]["accepted"] + 1
+    assert after["scans"]["rejected"] == before["scans"]["rejected"] + 1
+    assert after["scans"]["byReason"]["ALREADY_USED"] >= 1
+    assert after["scans"]["latency"]["p95"] is not None
+    assert after["stored"]["total"] >= 1

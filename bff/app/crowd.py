@@ -20,6 +20,8 @@ from typing import Literal
 import redis
 from pydantic import BaseModel
 
+from app import metrics
+
 log = logging.getLogger("citypulse.crowd")
 
 WINDOW_MS = 45 * 60 * 1000
@@ -35,6 +37,8 @@ class CrowdState(BaseModel):
     status: Literal["LIVE", "SIMULATED", "NO_RECENT_DATA"]
     updatedAt: int | None  # epoch ms of the last worker computation
     confidence: Literal["high", "medium", "low"] | None
+    # where the entries in the window came from (contract field "source"), e.g. ["simulated"]
+    sources: list[str] = []
 
 
 NO_DATA = CrowdState(
@@ -65,6 +69,8 @@ def parse(raw: dict[str, str], now_ms: int) -> CrowdState:
             status="SIMULATED" if raw.get("simulated") == "1" else "LIVE",
             updatedAt=updated,
             confidence=confidence if confidence in ("high", "medium", "low") else None,  # type: ignore[arg-type]
+            sources=[x for x in raw.get("sources", "").split(",") if x]
+            or (["simulated"] if raw.get("simulated") == "1" else ["gate_scan"]),
         )
     except (KeyError, ValueError):
         return NO_DATA
@@ -74,7 +80,7 @@ class CrowdReader:
     def __init__(self, client: redis.Redis):
         self._r = client
 
-    def states(self, ids: Iterable[str]) -> dict[str, CrowdState]:
+    def states(self, ids: Iterable[str], record: bool = True) -> dict[str, CrowdState]:
         ids = list(ids)
         try:
             pipe = self._r.pipeline(transaction=False)
@@ -86,7 +92,11 @@ class CrowdReader:
             log.warning("redis unavailable; crowd shown as NO_RECENT_DATA")
             return {aid: NO_DATA for aid in ids}
         now_ms = int(time.time() * 1000)
-        return {
-            aid: parse(raw, now_ms) if raw else NO_DATA
-            for aid, raw in zip(ids, raws, strict=True)
+        out = {
+            aid: parse(raw, now_ms) if raw else NO_DATA for aid, raw in zip(ids, raws, strict=True)
         }
+        # cache-aside accounting: a hit is a fresh value, a miss is absent or stale
+        if record:  # /metrics reads without counting, so scrapes don't skew hit rates
+            hits = sum(1 for st in out.values() if st.status != "NO_RECENT_DATA")
+            metrics.record_cache(self._r, {"crowd": hits}, {"crowd": len(out) - hits})
+        return out

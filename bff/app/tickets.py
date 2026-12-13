@@ -22,6 +22,7 @@ import psycopg
 from psycopg import errors
 from psycopg.types.json import Jsonb
 
+from app.obs import request_id
 from app.qr import Claims
 
 IST = timezone(timedelta(hours=5, minutes=30), "IST")
@@ -29,6 +30,8 @@ SLOT_LENGTH = timedelta(hours=1)
 EARLY_ENTRY = timedelta(minutes=15)
 BOOKING_HORIZON = timedelta(days=7)
 TOPIC = "gate.scans"
+# docs/contracts/gate-scan.v1.json, field "source"
+SOURCES = ("simulated", "gate_scan", "partner_api", "visitor_report")
 EVENT_TYPE = "GateScanAccepted"
 
 
@@ -126,10 +129,13 @@ def admit(
     claims: Claims,
     *,
     gate_id: str,
-    simulated: bool,
+    source: str,
     now: datetime | None = None,
 ) -> Admission:
-    """Mark the pass used + write scan row + outbox row, all in ONE transaction."""
+    """Mark the pass used + write scan row + outbox row, all in ONE transaction.
+    The outbox payload follows docs/contracts/gate-scan.v1.json."""
+    if source not in SOURCES:
+        raise ValueError(f"unknown source {source!r}")
     try:
         pass_id = str(uuid.UUID(claims.pid))
     except ValueError:
@@ -150,20 +156,31 @@ def admit(
             if updated is None:
                 raise _why_not_admitted(conn, pass_id)
             conn.execute(
-                "INSERT INTO scans (id, pass_id, attraction_id, gate_id, scanned_at, simulated) "
-                "VALUES (%s, %s, %s, %s, %s, %s)",
-                (uuid.uuid4(), pass_id, claims.aid, gate_id, scanned_at, simulated),
+                "INSERT INTO scans "
+                "(id, pass_id, attraction_id, gate_id, scanned_at, simulated, source) "
+                "VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                (
+                    uuid.uuid4(),
+                    pass_id,
+                    claims.aid,
+                    gate_id,
+                    scanned_at,
+                    source == "simulated",
+                    source,
+                ),
             )
-            # No pass id or holder id in the event: crowd data carries no personal link.
+            # Contract gate-scan.v1. No pass id or holder id: crowd data has no personal link.
             payload = {
-                "eventId": event_id,
-                "eventType": EVENT_TYPE,
-                "version": 1,
+                "schemaVersion": 1,
+                "id": event_id,
                 "attractionId": claims.aid,
+                "occurredAt": scanned_at.isoformat().replace("+00:00", "Z"),
+                "source": source,
                 "gateId": gate_id,
-                "scannedAt": scanned_at.isoformat().replace("+00:00", "Z"),
-                "simulated": simulated,
             }
+            rid = request_id.get()
+            if rid:
+                payload["requestId"] = rid
             conn.execute(
                 "INSERT INTO outbox (id, aggregatetype, aggregateid, type, payload) "
                 "VALUES (%s, %s, %s, %s, %s)",

@@ -1,0 +1,57 @@
+# promtool unit tests for alerts.yml. Run:
+#   docker run --rm --entrypoint promtool -v "$PWD/infra/prometheus:/etc/prometheus:ro" \
+#     prom/prometheus:v3.17.0 test rules /etc/prometheus/alerts_test.yml
+rule_files:
+  - alerts.yml
+evaluation_interval: 15s
+
+tests:
+  # Slow scans: every scan lands in the 0.15-0.25 s bucket, so p95 is about 0.25 s.
+  - interval: 15s
+    input_series:
+      - series: 'citypulse_scan_latency_seconds_bucket{le="0.1"}'
+        values: '0+0x40'
+      - series: 'citypulse_scan_latency_seconds_bucket{le="0.15"}'
+        values: '0+0x40'
+      - series: 'citypulse_scan_latency_seconds_bucket{le="0.25"}'
+        values: '0+10x40'
+      - series: 'citypulse_scan_latency_seconds_bucket{le="+Inf"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 30s
+        alertname: ScanLatencyP95High
+        exp_alerts: [] # condition true, but not yet for 1 minute (pending)
+      - eval_time: 3m
+        alertname: ScanLatencyP95High
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "Gate scan p95 latency is above 150 ms for 1 minute" }
+
+  # Fast scans: everything under 100 ms, so the alert never fires.
+  - interval: 15s
+    input_series:
+      - series: 'citypulse_scan_latency_seconds_bucket{le="0.1"}'
+        values: '0+10x40'
+      - series: 'citypulse_scan_latency_seconds_bucket{le="0.15"}'
+        values: '0+10x40'
+      - series: 'citypulse_scan_latency_seconds_bucket{le="+Inf"}'
+        values: '0+10x40'
+    alert_rule_test:
+      - eval_time: 5m
+        alertname: ScanLatencyP95High
+        exp_alerts: []
+
+  # Crowd data disappears at minute 5: pending until minute 15, firing after.
+  - interval: 1m
+    input_series:
+      - series: 'citypulse_attractions_with_crowd_data'
+        values: '4 4 4 4 4 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0'
+    alert_rule_test:
+      - eval_time: 10m
+        alertname: NoCrowdData
+        exp_alerts: []
+      - eval_time: 16m
+        alertname: NoCrowdData
+        exp_alerts:
+          - exp_labels: { severity: warning }
+            exp_annotations: { summary: "No crowd data from any attraction for 10 minutes" }

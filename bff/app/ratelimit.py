@@ -49,6 +49,8 @@ PASS_PER_HOLDER = Bucket("pass:holder", 5, 0.2)
 PASS_PER_IP = Bucket("pass:ip", 20, 1.0)
 # Demo "Simulate rush": a few bursts, then one per 10 s.
 RUSH_PER_IP = Bucket("rush:ip", 5, 0.1)
+# Crowd reports: a few per client IP, then one a minute (the per-visitor 30-min rule is separate).
+REPORT_PER_IP = Bucket("report:ip", 5, 1 / 60)
 
 
 class RateLimiter:

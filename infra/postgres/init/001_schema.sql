@@ -23,10 +23,16 @@ CREATE TABLE IF NOT EXISTS scans (
     attraction_id  text        NOT NULL,
     gate_id        text        NOT NULL,
     scanned_at     timestamptz NOT NULL DEFAULT now(),
-    simulated      boolean     NOT NULL DEFAULT false
+    simulated      boolean     NOT NULL DEFAULT false,
+    -- where the entry came from (docs/contracts/gate-scan.v1.json); simulated = (source = 'simulated')
+    source         text        NOT NULL DEFAULT 'gate_scan'
+                   CONSTRAINT scans_source_check
+                   CHECK (source IN ('simulated', 'gate_scan', 'partner_api', 'visitor_report'))
 );
 -- Belt and braces for single use: at most one accepted scan per pass.
 CREATE UNIQUE INDEX IF NOT EXISTS scans_one_per_pass ON scans (pass_id);
+CREATE INDEX IF NOT EXISTS scans_source_idx ON scans (source);
+CREATE INDEX IF NOT EXISTS scans_attraction_time_idx ON scans (attraction_id, scanned_at);
 
 -- Column names follow the Debezium Outbox Event Router defaults (verified in Debezium 3.7 docs).
 CREATE TABLE IF NOT EXISTS outbox (

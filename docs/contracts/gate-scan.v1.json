@@ -1,0 +1,29 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://citypulse.local/contracts/gate-scan.v1.json",
+  "title": "GateScanAccepted v1",
+  "description": "One accepted entry at an attraction, as published on topic gate.scans (message key = attractionId). Written to the outbox by the BFF in the same transaction as the scan row; Debezium publishes it. No personal data: no pass id, no holder id.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["schemaVersion", "id", "attractionId", "occurredAt", "source"],
+  "properties": {
+    "schemaVersion": { "const": 1, "description": "Bump on any breaking change; consumers reject versions they don't know." },
+    "id": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+      "description": "Event id (UUID). Consumers dedupe on it (idempotency key)."
+    },
+    "attractionId": { "type": "string", "pattern": "^[a-z0-9-]{1,64}$", "description": "Must equal the message key." },
+    "occurredAt": {
+      "type": "string",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d+)?(Z|[+-]\\d{2}:\\d{2})$",
+      "description": "When the entry happened, RFC 3339 with a timezone."
+    },
+    "source": {
+      "enum": ["simulated", "gate_scan", "partner_api", "visitor_report"],
+      "description": "Where the entry came from. The UI's 'Simulated data' label is derived from this."
+    },
+    "gateId": { "type": "string", "pattern": "^[A-Za-z0-9._-]{1,64}$", "description": "Optional: gate or feed that produced it." },
+    "requestId": { "type": "string", "pattern": "^[0-9a-f]{32}$", "description": "Optional: X-Request-Id of the BFF request that wrote it (correlation only)." }
+  }
+}

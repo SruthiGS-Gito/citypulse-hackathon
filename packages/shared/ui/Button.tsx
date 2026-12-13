@@ -69,13 +69,13 @@ export function Chip({ label, selected, onPress }: { label: string; selected: bo
         minHeight: touch.min,
         paddingHorizontal: space[3.5],
         justifyContent: 'center',
-        borderRadius: radius.lg,
+        borderRadius: radius.full,
         borderWidth: 1,
-        borderColor: selected ? colors.primary : colors.border,
-        backgroundColor: selected ? colors.primary : colors.surfaceMuted,
+        borderColor: selected ? colors.accent : colors.borderStrong,
+        backgroundColor: selected ? colors.accent : colors.glassStrong,
       }}
     >
-      <Txt variant="small" color={selected ? colors.onPrimary : colors.textMuted}>
+      <Txt variant="small" color={selected ? colors.onAccent : colors.text} style={{ fontWeight: '600' }}>
         {label}
       </Txt>
     </Pressable>

@@ -1,10 +1,13 @@
-import { CircleCheck, CircleX, Clock, Copy, WifiOff } from 'lucide-react-native';
+import { Activity, CircleCheck, CircleX, Clock, Copy, WifiOff } from 'lucide-react-native';
 import { useEffect, useRef, useState } from 'react';
 import { Platform, Pressable, View } from 'react-native';
 import QRCode from 'react-qr-code';
 import {
   api,
   ApiError,
+  crowd,
+  crowdNoData,
+  glassBlur,
   istDay,
   istTime,
   palette,
@@ -35,8 +38,14 @@ function baseState(pass: Pass, now: number): View_ {
  * a token-expiry countdown and a refresh countdown. States: valid, used, expired, cancelled,
  * plus "offline" when refreshing fails (the last token is kept and may expire).
  */
-export function BoardingPass({ pass, attractionName }: { pass: Pass; attractionName: string }) {
-  const { colors } = useTheme();
+export function BoardingPass({
+  pass,
+  attractionName,
+}: {
+  pass: Pass;
+  attractionName: string;
+}) {
+  const { colors, name } = useTheme();
   const now = useNow(1000);
   const [qr, setQr] = useState<QrToken | null>(null);
   const [fetchedAt, setFetchedAt] = useState(0);
@@ -86,11 +95,14 @@ export function BoardingPass({ pass, attractionName }: { pass: Pass; attractionN
   const entryOpens = Date.parse(pass.slotStart) - EARLY_ENTRY_MS;
   const tokenDead = qr !== null && expiresIn === 0;
 
+  const ok = crowd.green.badge[name];
+  const off = crowdNoData.badge[name];
+  const bad = { bg: colors.dangerSurface, text: colors.danger, border: colors.danger };
   const tone = {
-    valid: { label: 'Valid', icon: CircleCheck, color: palette.emerald[600] },
-    used: { label: 'Used', icon: CircleCheck, color: colors.textMuted },
-    expired: { label: 'Expired', icon: Clock, color: colors.danger },
-    cancelled: { label: 'Cancelled', icon: CircleX, color: colors.danger },
+    valid: { label: 'Active', icon: CircleCheck, b: ok },
+    used: { label: 'Used', icon: CircleCheck, b: off },
+    expired: { label: 'Expired', icon: Clock, b: bad },
+    cancelled: { label: 'Cancelled', icon: CircleX, b: bad },
   }[state];
   const StatusIcon = tone.icon;
 
@@ -108,62 +120,62 @@ export function BoardingPass({ pass, attractionName }: { pass: Pass; attractionN
   return (
     <View
       accessibilityLabel={`City pass for ${attractionName}, ${tone.label}`}
-      style={{
-        borderRadius: radius['2xl'],
-        overflow: 'hidden',
-        borderWidth: 1,
-        borderColor: colors.border,
-        backgroundColor: colors.surface,
-      }}
+      style={[
+        {
+          borderRadius: radius['2xl'],
+          overflow: 'hidden',
+          borderWidth: 1,
+          borderColor: colors.glassBorder,
+          backgroundColor: colors.glass,
+        },
+        glassBlur(),
+      ]}
     >
-      {/* Header strip */}
-      <View style={{ backgroundColor: colors.primary, padding: space[5], gap: space[1] }}>
-        <Txt variant="eyebrow" color={palette.amber[300]}>
-          CityPulse timed entry
-        </Txt>
-        <Txt variant="h2" tone="onPrimary">
+      {/* Compact header: brand + status, place, slot. The QR comes right after. */}
+      <View style={{ paddingHorizontal: space[5], paddingTop: space[4], gap: space[1] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+            <Activity size={18} color={colors.accent} aria-hidden />
+            <Txt variant="small" color={colors.accent} style={{ letterSpacing: 2, fontWeight: '700' }}>
+              CITYPASS
+            </Txt>
+          </View>
+          <View
+            accessibilityRole="text"
+            accessibilityLabel={`Pass status: ${tone.label}`}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1.5], paddingHorizontal: space[2.5], paddingVertical: 4, borderRadius: radius.full, backgroundColor: tone.b.bg, borderWidth: 1, borderColor: tone.b.border }}
+          >
+            <StatusIcon size={14} color={tone.b.text} aria-hidden />
+            <Txt variant="small" color={tone.b.text} style={{ fontWeight: '700' }}>
+              {tone.label}
+            </Txt>
+          </View>
+        </View>
+        <Txt variant="h3" accessibilityRole="header">
           {attractionName}
         </Txt>
-        <Txt tone="onPrimaryAccent">
+        <Txt tone="muted">
           {istDay(pass.slotStart)} · {istTime(pass.slotStart)}–{istTime(pass.slotEnd)} IST
         </Txt>
       </View>
 
-      {/* Perforation */}
-      <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -10 }}>
-        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: colors.background, marginLeft: -10 }} />
-        <View style={{ flex: 1, borderBottomWidth: 2, borderStyle: 'dashed', borderColor: colors.border, marginBottom: 9 }} />
-        <View style={{ width: 20, height: 20, borderRadius: 10, backgroundColor: colors.background, marginRight: -10 }} />
-      </View>
-
       <View style={{ padding: space[5], gap: space[4], alignItems: 'center' }}>
-        <View
-          accessibilityRole="text"
-          accessibilityLabel={`Pass status: ${tone.label}`}
-          style={{ flexDirection: 'row', alignItems: 'center', gap: space[1.5], alignSelf: 'stretch', justifyContent: 'center' }}
-        >
-          <StatusIcon size={18} color={tone.color} aria-hidden />
-          <Txt variant="bodyStrong" color={tone.color}>
-            {tone.label}
-          </Txt>
-        </View>
-
         {live && qr && (
           <View
             accessible
             accessibilityLabel="QR code for this pass. Show it at the gate."
             style={{
               padding: space[4],
-              backgroundColor: '#FFFFFF', // QR needs dark-on-light with a quiet zone, in both themes
+              backgroundColor: palette.white, // QR needs dark-on-light with a quiet zone, in both themes
               borderRadius: radius.xl,
               opacity: tokenDead ? 0.25 : 1,
             }}
           >
-            <QRCode value={qr.token} size={208} level="M" bgColor="#FFFFFF" fgColor="#0C0A09" />
+            <QRCode value={qr.token} size={232} level="M" bgColor={palette.white} fgColor={palette.navy[950]} />
           </View>
         )}
         {live && !qr && !offline && (
-          <View style={{ width: 240, height: 240, borderRadius: radius.xl, backgroundColor: colors.surfaceMuted }} accessibilityLabel="Loading QR code" />
+          <View style={{ width: 264, height: 264, borderRadius: radius.xl, backgroundColor: colors.surfaceMuted }} accessibilityLabel="Loading QR code" />
         )}
 
         {live && offline && (
@@ -193,7 +205,7 @@ export function BoardingPass({ pass, attractionName }: { pass: Pass; attractionN
         )}
 
         {state === 'used' && <Txt tone="muted">Scanned at the gate. Enjoy your visit.</Txt>}
-        {state === 'expired' && <Txt tone="muted">This slot has ended. Book a new one below.</Txt>}
+        {state === 'expired' && <Txt tone="muted">This slot has ended. Book a new time below.</Txt>}
         {state === 'cancelled' && <Txt tone="muted">This pass was cancelled.</Txt>}
 
         <View style={{ alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: space[2] }}>
@@ -205,7 +217,7 @@ export function BoardingPass({ pass, attractionName }: { pass: Pass; attractionN
               accessibilityRole="button"
               accessibilityLabel="Copy pass token for the demo gate scanner"
               onPress={copy}
-              style={{ flexDirection: 'row', gap: space[1], alignItems: 'center', minHeight: 32 }}
+              style={{ flexDirection: 'row', gap: space[1], alignItems: 'center', minHeight: 44 }}
             >
               <Copy size={14} color={colors.textMuted} aria-hidden />
               <Txt variant="small" tone="muted">

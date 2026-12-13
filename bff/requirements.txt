@@ -8,6 +8,7 @@ psycopg==3.3.10
 psycopg-binary==3.3.10
 redis==8.2.0
 pymongo==4.20.3
+jsonschema==4.26.0  # MIT; validates gate.scans events against docs/contracts (tests + purge tool), added 2026-12-13
 # Dev / test
 pytest==9.2.0
 httpx==0.29.0

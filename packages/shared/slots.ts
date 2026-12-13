@@ -36,7 +36,8 @@ export function upcomingSlots(count: number, now = Date.now()): Slot[] {
   let startIst = Math.floor(istNow / HOUR_MS) * HOUR_MS;
   if (startIst + HOUR_MS - istNow < 5 * 60 * 1000) startIst += HOUR_MS;
   return Array.from({ length: count }, (_, i) => {
-    const s = new Date(startIst + i * HOUR_MS);
+    const st = startIst + i * HOUR_MS;
+    const s = new Date(st);
     const e = new Date(startIst + (i + 1) * HOUR_MS);
     const iso =
       `${s.getUTCFullYear()}-${pad(s.getUTCMonth() + 1)}-${pad(s.getUTCDate())}` +
@@ -44,7 +45,7 @@ export function upcomingSlots(count: number, now = Date.now()): Slot[] {
     return {
       start: iso,
       label: `${pad(s.getUTCHours())}:00–${pad(e.getUTCHours())}:00`,
-      isCurrent: startIst <= istNow && istNow < startIst + HOUR_MS,
+      isCurrent: st <= istNow && istNow < st + HOUR_MS,
     };
   });
 }

@@ -11,12 +11,14 @@ from __future__ import annotations
 
 import json
 import logging
+from collections.abc import Callable
 from functools import lru_cache
 from typing import Literal
 
 import redis
 from pydantic import BaseModel, ConfigDict, Field
 
+from app import metrics
 from app.config import REPO_ROOT, get_settings
 
 log = logging.getLogger("citypulse.content")
@@ -35,6 +37,15 @@ class Location(BaseModel):
     lng: float = Field(ge=-180, le=180)
 
 
+class Tag(BaseModel):
+    """A style/theme tag. Shown only because `source` (docs/SOURCES.md) supports it."""
+
+    model_config = ConfigDict(extra="forbid")
+    label: str = Field(min_length=1, max_length=40)
+    kind: Literal["style", "type", "setting"]
+    source: str = Field(pattern=r"^S[0-9]{1,3}$")
+
+
 class AttractionContent(BaseModel):
     model_config = ConfigDict(extra="forbid")
     id: str = Field(pattern=r"^[a-z0-9-]{1,64}$")
@@ -48,6 +59,7 @@ class AttractionContent(BaseModel):
     description: str
     descriptionStatus: Literal["PLACEHOLDER", "SOURCED_DRAFT", "HUMAN_REVIEWED"]
     sources: list[str]
+    tags: list[Tag] = Field(default_factory=list, max_length=3)
 
 
 def placeholder_description(name: str, category: str) -> str:
@@ -72,6 +84,7 @@ def from_seed_item(item: dict) -> AttractionContent:
         or placeholder_description(item["name"], item["category"]),
         descriptionStatus=item.get("descriptionStatus", "PLACEHOLDER"),
         sources=item["sources"],
+        tags=item.get("tags", []),
     )
 
 
@@ -101,16 +114,25 @@ def _from_mongo() -> tuple[AttractionContent, ...]:
     return tuple(from_mongo(d) for d in docs)
 
 
-def load_attractions(cache: redis.Redis | None) -> tuple[AttractionContent, ...]:
+def load_attractions(
+    cache: redis.Redis | None, on_status: Callable[[str], None] | None = None
+) -> tuple[AttractionContent, ...]:
+    """Cache-aside read. on_status gets HIT (Redis), MISS (read from Mongo) or BYPASS (file)."""
+    report = on_status or (lambda _s: None)
     if get_settings().content_source == "file":
+        report("BYPASS")
         return _from_file()
     if cache is not None:
         try:
             hit = cache.get(CACHE_KEY)
             if hit:
+                metrics.record_cache(cache, {"content": 1}, {})
+                report("HIT")
                 return tuple(AttractionContent.model_validate(x) for x in json.loads(hit))
+            metrics.record_cache(cache, {}, {"content": 1})
         except redis.RedisError:
             log.warning("redis unavailable; reading attractions from mongo")
+    report("MISS")
     items = _from_mongo()
     if cache is not None and items:
         try:

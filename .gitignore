@@ -51,3 +51,9 @@ __pycache__/
 CLAUDE.md
 AGENTS.md
 .claude/
+
+# Design reference images (ChatGPT mockups, layout reference only)
+docs/design/*.png
+docs/design/screens/
+
+docs/design/cdp-prof-*/

@@ -1,0 +1,4 @@
+# CI-only tools, exact pins. Checked with `pip index versions` on 2026-12-13.
+pip-audit==2.10.1  # Apache-2.0, dependency vulnerability audit (PyPA)
+bandit==1.9.4      # Apache-2.0, Python static security scan (PyCQA)
+pre-commit==4.7.0  # MIT, runs ruff + gitleaks before each commit (.pre-commit-config.yaml), added 2026-12-13

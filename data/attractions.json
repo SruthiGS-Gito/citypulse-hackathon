@@ -1,141 +1,183 @@
 {
   "meta": {
     "city": "Thiruvananthapuram",
-    "note": "Demo seed data. Names checked by web search (see docs/SOURCES.md). Coordinates are approximate. 'locationStatus' says whether a coordinate came from a cited source (VERIFIED_APPROX) or is an unverified estimate (ILLUSTRATIVE). Every capacity is ILLUSTRATIVE (invented for the crowd model). Every crowd value is SIMULATED. No history, opening hours or prices are stated.",
-    "updated": "2026-12-12"
+    "note": "Demo seed data. Names checked by web search (see docs/SOURCES.md). Coordinates are approximate. 'locationStatus' says whether a coordinate was read from Wikipedia or OpenStreetMap (VERIFIED_APPROX, sources S17-S26 in docs/SOURCES.md) or is an unverified estimate (ILLUSTRATIVE, never drawn on the tile map). Every capacity is ILLUSTRATIVE (invented for the crowd model). Every crowd value is SIMULATED. No history, opening hours or prices are stated.",
+    "updated": "2026-12-13"
   },
   "attractions": [
     {
       "id": "koyikkal-palace",
       "name": "Koyikkal Palace",
       "category": "palace museum",
-      "location": { "lat": 8.6028, "lng": 76.9989 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.6091941, "lng": 77.0029277 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 200,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 30, "status": "SIMULATED" },
-      "sources": ["S1", "S2"]
+      "sources": ["S1", "S2", "S17"],
+      "tags": [
+        { "label": "Traditional Kerala", "kind": "style", "source": "S2" },
+        { "label": "Palace", "kind": "type", "source": "S2" }
+      ]
     },
     {
       "id": "kuthiramalika-palace-museum",
       "name": "Kuthiramalika Palace Museum",
       "category": "palace museum",
-      "location": { "lat": 8.4830, "lng": 76.9452 },
+      "location": { "lat": 8.483, "lng": 76.9452 },
       "locationStatus": "ILLUSTRATIVE",
       "capacity": 150,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "amber", "occupancy": 100, "status": "SIMULATED" },
-      "sources": ["S3"]
+      "sources": ["S3", "S28"],
+      "tags": [
+        { "label": "Traditional Kerala", "kind": "style", "source": "S28" },
+        { "label": "Palace", "kind": "type", "source": "S28" }
+      ]
     },
     {
       "id": "napier-museum",
       "name": "Napier Museum",
       "category": "museum",
-      "location": { "lat": 8.5089, "lng": 76.9554 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.5089308, "lng": 76.9551433 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 300,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "red", "occupancy": 270, "status": "SIMULATED" },
-      "sources": ["S4", "S5"]
+      "sources": ["S4", "S5", "S18", "S27"],
+      "tags": [
+        { "label": "Indo-Saracenic", "kind": "style", "source": "S27" }
+      ]
     },
     {
       "id": "sree-chitra-art-gallery",
       "name": "Sree Chitra Art Gallery",
       "category": "art gallery",
-      "location": { "lat": 8.5100, "lng": 76.9550 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.5110537, "lng": 76.9551261 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 120,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 30, "status": "SIMULATED" },
-      "sources": ["S3", "S5"]
+      "sources": ["S3", "S5", "S19", "S29"],
+      "tags": [
+        { "label": "Art gallery", "kind": "type", "source": "S29" }
+      ]
     },
     {
       "id": "thiruvananthapuram-zoo",
       "name": "Thiruvananthapuram Zoo",
       "category": "zoo",
-      "location": { "lat": 8.5078, "lng": 76.9560 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.512, "lng": 76.955 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 1500,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "amber", "occupancy": 1000, "status": "SIMULATED" },
-      "sources": ["S6"]
+      "sources": ["S6", "S20", "S30"],
+      "tags": [
+        { "label": "Green spaces", "kind": "setting", "source": "S30" }
+      ]
     },
     {
       "id": "keralam-museum-history-heritage",
       "name": "Keralam Museum of History and Heritage",
       "category": "museum",
-      "location": { "lat": 8.5065, "lng": 76.9545 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.50818, "lng": 76.95381 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 150,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 40, "status": "SIMULATED" },
-      "sources": ["S7"]
+      "sources": ["S7", "S21"],
+      "tags": [
+        { "label": "History museum", "kind": "type", "source": "S21" }
+      ]
     },
     {
       "id": "kanakakkunnu-palace",
       "name": "Kanakakkunnu Palace",
       "category": "palace grounds",
-      "location": { "lat": 8.5120, "lng": 76.9575 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.510663, "lng": 76.958123 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 600,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 120, "status": "SIMULATED" },
-      "sources": ["S3"]
+      "sources": ["S3", "S22", "S15"],
+      "tags": [
+        { "label": "Colonial era", "kind": "style", "source": "S15" },
+        { "label": "Palace", "kind": "type", "source": "S15" }
+      ]
     },
     {
       "id": "kerala-science-technology-museum",
       "name": "Kerala Science and Technology Museum",
       "category": "science museum",
-      "location": { "lat": 8.5055, "lng": 76.9505 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.509978, "lng": 76.94607 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 400,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "amber", "occupancy": 260, "status": "SIMULATED" },
-      "sources": ["S8", "S9"]
+      "sources": ["S8", "S9", "S23"],
+      "tags": [
+        { "label": "Science", "kind": "type", "source": "S9" }
+      ]
     },
     {
       "id": "priyadarshini-planetarium",
       "name": "Priyadarshini Planetarium",
       "category": "planetarium",
-      "location": { "lat": 8.5052, "lng": 76.9500 },
+      "location": { "lat": 8.5052, "lng": 76.95 },
       "locationStatus": "ILLUSTRATIVE",
       "capacity": 200,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 50, "status": "SIMULATED" },
-      "sources": ["S3", "S10"]
+      "sources": ["S3", "S10", "S9"],
+      "tags": [
+        { "label": "Science", "kind": "type", "source": "S9" }
+      ]
     },
     {
       "id": "shanghumukham-beach",
       "name": "Shanghumukham Beach",
       "category": "beach",
-      "location": { "lat": 8.4811295, "lng": 76.9123703 },
+      "location": { "lat": 8.4829468, "lng": 76.908238 },
       "locationStatus": "VERIFIED_APPROX",
       "capacity": 3000,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "amber", "occupancy": 2000, "status": "SIMULATED" },
-      "sources": ["S11"]
+      "sources": ["S11", "S24"],
+      "tags": [
+        { "label": "Beach & sea", "kind": "setting", "source": "S11" }
+      ]
     },
     {
       "id": "veli-tourist-village",
       "name": "Veli Tourist Village",
       "category": "tourist village",
-      "location": { "lat": 8.5130, "lng": 76.8870 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.5104891, "lng": 76.8902341 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 2000,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 400, "status": "SIMULATED" },
-      "sources": ["S12"]
+      "sources": ["S12", "S25"],
+      "tags": [
+        { "label": "Lake & backwaters", "kind": "setting", "source": "S12" },
+        { "label": "Beach & sea", "kind": "setting", "source": "S12" },
+        { "label": "Children's park", "kind": "setting", "source": "S12" }
+      ]
     },
     {
       "id": "akkulam-tourist-village",
       "name": "Akkulam Tourist Village",
       "category": "tourist village",
-      "location": { "lat": 8.5320, "lng": 76.8960 },
-      "locationStatus": "ILLUSTRATIVE",
+      "location": { "lat": 8.5219293, "lng": 76.9063164 },
+      "locationStatus": "VERIFIED_APPROX",
       "capacity": 1500,
       "capacityStatus": "ILLUSTRATIVE",
       "crowd": { "level": "green", "occupancy": 200, "status": "SIMULATED" },
-      "sources": ["S13"]
+      "sources": ["S13", "S26"],
+      "tags": [
+        { "label": "Lake & backwaters", "kind": "setting", "source": "S13" },
+        { "label": "Children's park", "kind": "setting", "source": "S13" }
+      ]
     }
   ]
 }

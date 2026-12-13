@@ -1,0 +1,94 @@
+# Progress (master UI prompt, 13–14 Dec 2026)
+
+Each phase ends with typecheck, web build and existing tests green.
+
+## Design system: done
+- `tokens/layout.ts`: 8 px grid note, elevation levels 0–3, media ratios (16:9, 1:1).
+- `settings.ts`: Appearance (System/Light/Dark), language, voice, speed, sidebar state; kept on
+  this device (web localStorage; phone: this session only, no storage package installed).
+- `ui/CardGrid.tsx`: equal-height card rows, fixed-ratio media, titles clamped to 2 lines,
+  footers pinned to the bottom.
+
+## Phase 1, product shell: done
+- Landing page at `/` (hero, how it works, features, trust strip, footer); the app moved to `/app/...`.
+- Public pages: Help center (8 FAQs), Privacy, Terms (demo), About and credits, 404.
+- App top bar: place search, language menu (Malayalam shown as "Needs review", disabled),
+  theme toggle, Guest menu (Help, Settings, Appearance, Privacy, About). No sign-in.
+- Sidebar collapses to icons and remembers it; Demo tools folded; phone keeps bottom tabs.
+
+## Phase 2, Home: done (kept from D32/D33; time selector and Directions already there)
+
+## Phase 3, Audio: done
+- Library (`/app/audio`): search, "Continue listening" (remembered on this device), walk cards.
+- Walk page (`/app/audio/[walkId]`): cover, Play/Resume, track list with durations and saved state.
+- Persistent mini player on every app page (the player sits above the routes); tap opens the full
+  player: big cover, current sentence, speed 0.8x–1.25x, language chips, queue.
+- Explore callout has "Listen" for walk stops (the shell passes the callback; modules stay separate).
+- Voice: best English voice picked automatically (Natural/Neural/Online/Google, then en-IN, en-GB,
+  en-US), rate 0.95, 280 ms pauses; "Best voices: Microsoft Edge". Voice picker in Settings: Phase 7.
+- Scripts rewritten (60–80 words, second person) from S5, S6, S14, S15, S16 only; still drafts.
+- Malayalam chip only works with reviewed text AND an ml voice; today it says "Needs review".
+
+## Recovery (13 Dec, after network drop and restart)
+- No half-written files (nothing changed after this log was last written). Typecheck and web build green.
+- BFF: ruff clean; unit tests green. Tests that need Docker (Postgres/Redis/Mongo) wait for the stack:
+  `test_*_integration`, plus the DB parts of test_demo, test_history, test_prom, test_purge and one
+  test_sources case (503 because Mongo is down).
+
+## Phase 4, CrowdPulse: done
+- Top: place chips, time selector, then one plain sentence ("Napier Museum is fairly busy right now.
+  It is getting busier."), the crowd badge (colour + icon + word) and "Simulated" chip.
+- When the place is Moderate/High and a Low place is within 5 km, one line names it with a "See ..." button.
+- "Analyst details" (shared `ui/Disclosure`, closed by default, 44 px, `expanded` state): ring gauge
+  with percent, confidence, thresholds, trend chart, recent gate entries.
+
+## Phase 5, CityPass: done
+- One column (max 560 px): title, then the pass. The pass has a compact header (brand, status, place,
+  slot; photo header removed), then the QR (white quiet zone in both themes), expiry/refresh countdown.
+- No pass yet: ticket-shaped empty state, then the booking form open below it.
+- With a pass: "Book another time" and "How your pass works" are folded (Disclosure). "My passes"
+  chips only when there is more than one.
+
+## Phase 6, Report crowd: done (D36)
+- BFF: `POST`/`GET /api/v1/attractions/{id}/crowd-reports` (`app/reports.py`). One word only
+  (quiet/busy/packed); extra fields (photo, lat/lng, client time, text) give 422. Server time,
+  45 min expiry, source=visitor_report, IP token bucket + one per visitor per place per 30 min
+  (HMAC key, device id never stored). 20 tests in `tests/test_reports.py`, no Docker needed.
+- App: `ReportCrowd` card (Crowd & Map) on CrowdPulse ("Now" only) and the attraction page:
+  "Visitors say" summary or "No recent visitor reports", privacy note before the choice, sending /
+  sent / already reported / rate limited / offline states.
+- Not mixed into the gate-scan level (documented as future work).
+
+## Phase 7, Settings: done
+- Appearance (Match device / Light / Dark), Language (English; Malayalam "needs review", off),
+  Audio voice (Automatic + up to 8 English device voices, best first), Speed 0.8x–1.25x, Play preview.
+  The player already reads voice and speed from these settings.
+- Your data on this device: Clear listening progress (also the offline walk copy), Reset settings,
+  Start fresh (new random id, with an inline confirm). About the data; Photo credits.
+
+## Phase 8, quality pass: done
+- Contrast: script over the real tokens (text, accent, danger, badges, crowd fills, chips, banners)
+  passes WCAG AA in both themes. `borderStrong` was 1.5:1 and 1.7:1, so it changed to #7B8494 (light)
+  and #64748B (dark), and unselected chips and the Disclosure now use it (control edges 3:1+).
+- 44 px: scan of every Pressable; added minHeight to the "No pass booked" link and the top-bar search.
+  Map pins already use 44 px hit boxes. Inline credit links are exempt (inline text).
+- Focus: global `:focus-visible` ring (3 px, dark on light / white on dark) already in `_layout.tsx`.
+  Keyboard: menus close on Escape, the full player is a Modal with onRequestClose, Disclosure has role
+  button + expanded. Checked in code, not with a keyboard walk-through.
+- Widths (exact viewport through Chrome DevTools, production build, BFF off so data screens showed
+  error states): 390/768/1440, no horizontal overflow on any app or public page. Fixed: landing header
+  button ("Open app" under 430 px), hero headline size on phones, 768 px top bar (compact language
+  and theme pills, search min 180 px) and sidebar logo.
+- Tests: `bff/tests/test_reports.py`, 20 tests (written in Phase 6). Docker-free BFF suite: 58 passed.
+
+## Photos + taste browsing (D37): code done, photos awaiting approval
+- 32 candidates in docs/SOURCES.md (metadata only, not downloaded). Visual check (people, watermarks,
+  temple in frame) still pending.
+- Gallery, fullscreen viewer, thumbnails, tags, Browse by style, Explore style chips, tag search,
+  lazy <img>, fixed ratios: done. Typecheck, web build, 62 Docker-free tests green.
+- Next: user approves candidates -> download ≤1600 px into apps/shell/assets/photos -> add to photos.ts.
+
+## Next
+- Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report
+  crowd with live data (all screenshots so far were without the BFF).
+- Ask the user before committing (freeze until 9 AM).

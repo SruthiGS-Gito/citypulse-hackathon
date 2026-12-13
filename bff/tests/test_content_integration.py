@@ -27,12 +27,27 @@ def services():
 def test_cache_aside_fills_then_serves_from_redis(services):
     r = redis_client()
     r.delete(CACHE_KEY)
-    first = load_attractions(r)  # miss -> Mongo -> cache
+    seen: list[str] = []
+    first = load_attractions(r, on_status=seen.append)  # miss -> Mongo -> cache
     assert len(first) == 12
     cached = r.get(CACHE_KEY)
     assert cached and len(json.loads(cached)) == 12
     assert 0 < r.ttl(CACHE_KEY) <= 60
-    assert load_attractions(r) == first  # hit
+    assert load_attractions(r, on_status=seen.append) == first  # hit
+    assert seen == ["MISS", "HIT"]
+
+
+def test_attractions_endpoint_reports_cache_and_timing_headers(services):
+    app.dependency_overrides[get_crowd] = FakeCrowd
+    try:
+        client = TestClient(app)
+        redis_client().delete(CACHE_KEY)
+        cold = client.get("/api/v1/attractions")
+        warm = client.get("/api/v1/attractions")
+    finally:
+        app.dependency_overrides.clear()
+    assert (cold.headers["X-Cache"], warm.headers["X-Cache"]) == ("MISS", "HIT")
+    assert float(warm.headers["X-Response-Ms"]) >= 0
 
 
 def test_attractions_endpoint_reads_mongo(services):
@@ -43,7 +58,7 @@ def test_attractions_endpoint_reads_mongo(services):
         app.dependency_overrides.clear()
     assert len(items) == 12
     napier = next(a for a in items if a["id"] == "napier-museum")
-    assert napier["location"] == {"lat": 8.5089, "lng": 76.9554}
+    assert napier["location"] == {"lat": 8.5089308, "lng": 76.9551433}
     assert napier["descriptionStatus"] == "PLACEHOLDER"
 
 

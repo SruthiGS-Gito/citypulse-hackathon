@@ -7,7 +7,7 @@ type Tone = 'default' | 'muted' | 'subtle' | 'onPrimary' | 'onPrimaryAccent' | '
 
 const variants: Record<Variant, TextStyle> = {
   micro: { fontFamily: fontFamily.body.bold, fontSize: fontSize.micro, letterSpacing: letterSpacing.wide },
-  display: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize['3xl'], lineHeight: fontSize['3xl'] * lineHeight.tight },
+  display: { fontFamily: fontFamily.heading.bold, fontSize: fontSize['3xl'], lineHeight: fontSize['3xl'] * lineHeight.tight, letterSpacing: letterSpacing.tight },
   h2: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * lineHeight.tight },
   h3: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize.xl, lineHeight: fontSize.xl * lineHeight.normal },
   h4: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize.base, lineHeight: fontSize.base * lineHeight.normal },

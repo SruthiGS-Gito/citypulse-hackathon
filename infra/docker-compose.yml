@@ -2,8 +2,9 @@
 # Run from repo root:
 #   docker compose --env-file .env -f infra/docker-compose.yml up -d
 # All ports bind to 127.0.0.1 only (not exposed to the network).
-# Image tags verified to exist on Docker Hub on 2026-12-12.
+# Image tags verified to exist on Docker Hub on 2026-12-12 (prom/prometheus:v3.17.0 on 2026-12-13).
 # Debezium Connect (service `connect`) provides real CDC from the Postgres outbox table to Redpanda.
+# Prometheus (service `prometheus`, http://127.0.0.1:9090) scrapes the BFF's /metrics; alert rules in infra/prometheus/alerts.yml.
 # Register the connector after `up`: POST infra/debezium/outbox-connector.json to http://127.0.0.1:8083/connectors
 
 name: citypass
@@ -118,8 +119,30 @@ services:
       timeout: 5s
       retries: 40
 
+  # Metrics + alerts. Scrapes the BFF on the host; rules in infra/prometheus/alerts.yml.
+  prometheus:
+    image: prom/prometheus:v3.17.0
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.path=/prometheus
+      - --storage.tsdb.retention.time=2d
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - ./prometheus/alerts.yml:/etc/prometheus/alerts.yml:ro
+      - prometheusdata:/prometheus
+    extra_hosts:
+      - "host.docker.internal:host-gateway" # needed on Linux; Docker Desktop has it already
+    ports:
+      - "127.0.0.1:9090:9090"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:9090/-/ready"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
 volumes:
   pgdata:
   mongodata:
   redisdata:
   redpandadata:
+  prometheusdata:

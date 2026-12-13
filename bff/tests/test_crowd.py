@@ -57,6 +57,9 @@ class _EmptyRedis:
     def hgetall(self, key):
         self.calls += 1
 
+    def hincrby(self, key, field, n):  # cache hit/miss counters: accepted, not stored
+        return None
+
     def execute(self):
         return [{} for _ in range(self.calls)]
 

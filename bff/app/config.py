@@ -49,9 +49,15 @@ class Settings(BaseSettings):
     qr_ttl_seconds: int = 60
     # Demo tools (POST /api/v1/demo/rush). Turn off outside a demo: DEMO_TOOLS=false
     demo_tools: bool = True
+    # Prometheus HTTP API, read by GET /api/v1/system/alerts (demo screen only)
+    prometheus_url: str = "http://127.0.0.1:9090"
 
     # Browser dev server (Expo web) runs on another port, so allow it explicitly. No wildcard.
     cors_origins: str = "http://localhost:8081,http://127.0.0.1:8081"
+
+    # Crowd-data sources (app/sources, D34). Comma list of: simulator, partner_api, visitor_report.
+    # partner_api and visitor_report are placeholders (contract only) and refuse to ingest.
+    crowd_sources: str = "simulator"
 
     # Content source: "mongo" (default) or "file" (seed JSON; for tests/CI without Mongo)
     content_source: Literal["mongo", "file"] = "mongo"

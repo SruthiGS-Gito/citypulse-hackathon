@@ -16,20 +16,23 @@ import json
 import logging
 import signal
 import time
+from collections.abc import Callable
 from pathlib import Path
 
 import redis
-from confluent_kafka import Consumer, KafkaError
+from confluent_kafka import Consumer, KafkaError, Producer
 from pydantic import SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from pymongo import MongoClient
 from pymongo.errors import PyMongoError
 
-from worker.events import Skip, parse
+from worker.events import Invalid, Skip, parse
+from worker.logs import configure_logging
 from worker.store import Store
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 TOPIC = "gate.scans"
+DLQ_TOPIC = "gate.scans.dlq"
 TICK_SECONDS = 10
 CAPACITY_REFRESH_SECONDS = 60
 
@@ -62,9 +65,10 @@ def load_capacities(s: Settings) -> dict[str, int]:
             authSource="admin",
             serverSelectionTimeoutMS=2000,
         )
-        caps = {d["_id"]: int(d["capacity"]) for d in client[s.mongo_db]["attractions"].find(
-            {}, {"capacity": 1}
-        )}
+        caps = {
+            d["_id"]: int(d["capacity"])
+            for d in client[s.mongo_db]["attractions"].find({}, {"capacity": 1})
+        }
         if caps:
             return caps
     except PyMongoError:
@@ -74,7 +78,7 @@ def load_capacities(s: Settings) -> dict[str, int]:
 
 
 def run() -> None:
-    logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
+    configure_logging()
     s = Settings()
     store = Store(
         redis.Redis(
@@ -98,6 +102,12 @@ def run() -> None:
         }
     )
     consumer.subscribe([TOPIC])
+    producer = Producer({"bootstrap.servers": s.kafka_brokers, "broker.address.family": "v4"})
+
+    def dead_letter(reason: str, detail: str, key: bytes | None, value: bytes | None) -> None:
+        producer.produce(DLQ_TOPIC, key=key, value=dlq_record(reason, detail, key, value))
+        producer.flush(5)
+
     stopping = False
 
     def _stop(*_: object) -> None:
@@ -117,7 +127,7 @@ def run() -> None:
                     if msg.error().code() != KafkaError._PARTITION_EOF:
                         log.error("kafka error: %s", msg.error())
                 else:
-                    handle(store, capacities, msg.key(), msg.value())
+                    handle(store, capacities, msg.key(), msg.value(), dead_letter)
                     consumer.commit(message=msg, asynchronous=False)
 
             now = time.monotonic()
@@ -131,28 +141,64 @@ def run() -> None:
         log.info("worker stopped")
 
 
+def dlq_record(reason: str, detail: str, key: bytes | None, value: bytes | None) -> bytes:
+    """What goes to gate.scans.dlq: the reason plus the original message (truncated)."""
+    raw = (value or b"")[:4096].decode("utf-8", "replace")
+    return json.dumps(
+        {
+            "reason": reason,
+            "detail": detail,
+            "key": key.decode("utf-8", "replace") if key else None,
+            "value": raw,
+            "contract": "gate-scan.v1",
+            "deadLetteredAt": int(time.time() * 1000),
+        }
+    ).encode()
+
+
+DeadLetter = Callable[[str, str, bytes | None, bytes | None], None]
+
+
 def handle(
-    store: Store, capacities: dict[str, int], key: bytes | None, value: bytes | None
+    store: Store,
+    capacities: dict[str, int],
+    key: bytes | None,
+    value: bytes | None,
+    dead_letter: DeadLetter,
 ) -> None:
     try:
         ev = parse(key, value)
     except Skip as why:
         log.info("skipped message: %s", why)
         return
+    except Invalid as bad:
+        dead_letter(bad.reason, bad.detail, key, value)
+        store.record_dlq(bad.reason)
+        log.warning("invalid event sent to %s reason=%s %s", DLQ_TOPIC, bad.reason, bad.detail)
+        return
+    extra = {"requestId": ev.request_id}
     capacity = capacities.get(ev.attraction_id)
     if capacity is None:
-        log.warning("skipped message: unknown attraction %s", ev.attraction_id)
+        dead_letter("UNKNOWN_ATTRACTION", ev.attraction_id, key, value)
+        store.record_dlq("UNKNOWN_ATTRACTION")
+        log.warning("unknown attraction %s sent to %s", ev.attraction_id, DLQ_TOPIC, extra=extra)
         return
     if not store.record(ev.event_id, ev.attraction_id, ev.scanned_at_ms, ev.simulated):
-        log.info("duplicate event ignored attraction=%s", ev.attraction_id)
+        log.info("duplicate event ignored attraction=%s", ev.attraction_id, extra=extra)
         return
     snap = store.recompute(ev.attraction_id, capacity, int(time.time() * 1000))
+    pipeline_ms = store.record_pipeline(
+        ev.attraction_id, ev.scanned_at_ms, int(time.time() * 1000), ev.simulated
+    )
     log.info(
-        "scan counted attraction=%s occupancy=%d level=%s%s",
+        "scan counted attraction=%s source=%s occupancy=%d level=%s%s pipeline_ms=%d",
         snap.attraction_id,
+        ev.source,
         snap.occupancy,
         snap.level,
         " (changed)" if snap.changed else "",
+        pipeline_ms,
+        extra=extra,
     )
 
 
