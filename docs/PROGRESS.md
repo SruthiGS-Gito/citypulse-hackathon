@@ -167,6 +167,13 @@ Each phase ends with typecheck, web build and existing tests green.
   6. docs/DATA-SOURCES.md and docs/RUNBOOK.md exist.
   Decision: the camera (BarcodeDetector) path stays untested on this Windows Chrome; demo uses
   one-tap or paste.
+- Final docs pass (13 Dec): Bandit as CI runs it (`bandit -r bff/app services/occupancy-worker/worker ci-demo -ll`)
+  flags one issue: B608 at ci-demo/seeded_issue.py:28 (the deliberate seeded demo issue); one
+  more is suppressed by `# nosec B310` at bff/app/main.py:1113. Nothing deleted. README top
+  rewritten for judges (what it is, 10 items with paths, start commands, simulated, not built).
+  Decision: README states plainly that the slides for items 9 and 10 are not in the repo yet.
+  DECISIONS D11 got a dated note settling its three "TBD" cells. Checks: tsc OK, web build OK,
+  ruff clean (BFF, worker), pytest 122 (BFF) + 50 (worker) passed.
 - Next: wait for the user.
 
 ## Next
