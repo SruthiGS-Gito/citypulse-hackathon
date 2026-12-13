@@ -162,7 +162,7 @@ export function SlowGateCard({ m, onDone }: { m: SystemMetrics | null; onDone: (
           {msg.text}
         </Txt>
       )}
-      <SimulatedChip freshness="Demo switch · scans are simulated" />
+      <SimulatedChip inline freshness="Demo switch · scans are simulated" />
     </GlassCard>
   );
 }

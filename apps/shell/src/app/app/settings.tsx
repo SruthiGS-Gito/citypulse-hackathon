@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Platform, ScrollView, View } from 'react-native';
+import { Linking, Platform, View } from 'react-native';
 import {
   brand,
   Button,
@@ -10,9 +10,9 @@ import {
   SimulatedChip,
   space,
   Txt,
-  useBreakpoint,
   useSettings,
   type Appearance,
+  Page,
 } from '@citypulse/shared';
 import { bestVoice, clearSavedAudio, previewVoice, RATES, useVoices, voiceScore } from '@citypulse/mfe-audio-guide';
 import { PHOTOS } from '../../photos';
@@ -25,13 +25,12 @@ const APPEARANCE: { value: Appearance; label: string }[] = [
 
 /** Settings: every control here changes something real, and is kept on this device only. */
 export default function SettingsRoute() {
-  const { isLaptop } = useBreakpoint();
   const [s, update] = useSettings();
   const [done, setDone] = useState<string | null>(null);
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: space[12], gap: space[5], maxWidth: 760, width: '100%' }}>
+    <Page narrow gap={space[5]}>
       <View style={{ gap: space[1] }}>
         <Txt variant="display" accessibilityRole="header">
           Settings
@@ -132,7 +131,7 @@ export default function SettingsRoute() {
       <Txt variant="small" tone="subtle">
         {brand.appName} · {brand.builtFor}
       </Txt>
-    </ScrollView>
+    </Page>
   );
 }
 

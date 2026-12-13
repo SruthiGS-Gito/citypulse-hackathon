@@ -8,6 +8,8 @@ export interface MenuItem {
   icon?: ReactNode;
   disabled?: boolean;
   onPress?: () => void;
+  /** Starts a new group with this small heading (e.g. "Demo tools"). */
+  section?: string;
 }
 
 /**
@@ -54,6 +56,7 @@ export function Menu({
 
   return (
     <View style={{ position: 'relative', zIndex: open ? 50 : 1 }}>
+      {/* trigger */}
       <Pressable
         accessibilityRole="button"
         accessibilityLabel={label}
@@ -70,9 +73,16 @@ export function Menu({
             onPress={() => setOpen(false)}
             style={{ position: (Platform.OS === 'web' ? 'fixed' : 'absolute') as 'absolute', top: -2000, left: -2000, right: -2000, bottom: -2000, zIndex: 40 }}
           />
-          <View role="menu" style={panel}>
+          <View role="menu" style={panel} {...({ dataSet: { popover: 'true' } } as object)}>
             {header}
-            {items.map((it) => (
+            {items.map((it) => [
+              it.section ? (
+                <View key={`s-${it.section}`} style={{ marginTop: space[2], paddingTop: space[2], paddingHorizontal: space[3], paddingBottom: space[1], borderTopWidth: 1, borderTopColor: colors.border }}>
+                  <Txt variant="eyebrow" color={colors.demo}>
+                    {it.section}
+                  </Txt>
+                </View>
+              ) : null,
               <Pressable
                 key={it.label}
                 role="menuitem"
@@ -104,8 +114,8 @@ export function Menu({
                     </Txt>
                   )}
                 </View>
-              </Pressable>
-            ))}
+              </Pressable>,
+            ])}
           </View>
         </>
       )}

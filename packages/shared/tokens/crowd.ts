@@ -25,10 +25,10 @@ export interface CrowdStyle {
 
 export const crowd: Record<CrowdLevel, CrowdStyle> = {
   green: {
-    word: 'Low crowd',
-    short: 'Low',
+    word: 'Quiet',
+    short: 'Quiet',
     icon: 'circle-check',
-    a11yLabel: 'Crowd level: Low',
+    a11yLabel: 'Crowd level: Quiet',
     fill: { light: { solid: p.emerald[600], on: p.stone[950] }, dark: { solid: p.emerald[500], on: p.stone[950] } },
     badge: {
       light: { bg: p.emerald[100], text: p.emerald[900], border: p.emerald[300] },
@@ -36,10 +36,10 @@ export const crowd: Record<CrowdLevel, CrowdStyle> = {
     },
   },
   amber: {
-    word: 'Moderate',
-    short: 'Moderate',
+    word: 'Busy',
+    short: 'Busy',
     icon: 'clock',
-    a11yLabel: 'Crowd level: Moderate',
+    a11yLabel: 'Crowd level: Busy',
     fill: { light: { solid: p.amber[700], on: p.white }, dark: { solid: p.amber[400], on: p.stone[950] } },
     badge: {
       light: { bg: p.amber[100], text: p.amber[950], border: p.amber[300] },
@@ -47,10 +47,10 @@ export const crowd: Record<CrowdLevel, CrowdStyle> = {
     },
   },
   red: {
-    word: 'High crowd',
-    short: 'High',
+    word: 'Packed',
+    short: 'Packed',
     icon: 'triangle-alert',
-    a11yLabel: 'Crowd level: High',
+    a11yLabel: 'Crowd level: Packed',
     fill: { light: { solid: p.rose[600], on: p.white }, dark: { solid: p.rose[500], on: p.white } },
     badge: {
       light: { bg: p.rose[100], text: p.rose[950], border: p.rose[300] },

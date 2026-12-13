@@ -1,4 +1,4 @@
-import { Activity, Compass, Cpu, Headphones, House, Menu, ScanLine, Settings, Ticket } from 'lucide-react-native';
+import { Activity, Compass, Cpu, Headphones, House, ScanLine, Ticket } from 'lucide-react-native';
 
 /** The app lives under /app; "/" is the public landing page. */
 export type Href =
@@ -19,26 +19,20 @@ export interface NavItem {
   module: string;
 }
 
-/** Laptop sidebar (D27). Only screens that exist: no dead links. */
+/** Sidebar rail and phone tabs: the same five places (DESIGN.md). Settings and demo tools live
+ * in the avatar menu. */
 export const SIDEBAR: NavItem[] = [
   { href: '/app', label: 'Home', icon: House, module: 'Crowd & Map' },
   { href: '/app/explore', label: 'Explore', icon: Compass, module: 'Crowd & Map' },
   { href: '/app/crowdpulse', label: 'CrowdPulse', icon: Activity, module: 'Crowd & Map' },
-  { href: '/app/audio', label: 'Audio Walk', icon: Headphones, module: 'Audio Guide' },
-  { href: '/app/pass', label: 'CityPass', icon: Ticket, module: 'Wallet' },
-  { href: '/app/settings', label: 'Settings', icon: Settings, module: 'Shell' },
+  { href: '/app/audio', label: 'Audio', icon: Headphones, module: 'Audio Guide' },
+  { href: '/app/pass', label: 'Pass', icon: Ticket, module: 'Wallet' },
 ];
 
 /** Phone bottom tabs. */
-export const TABS: NavItem[] = [
-  { href: '/app', label: 'Home', icon: House, module: 'Crowd & Map' },
-  { href: '/app/explore', label: 'Explore', icon: Compass, module: 'Crowd & Map' },
-  { href: '/app/pass', label: 'Pass', icon: Ticket, module: 'Wallet' },
-  { href: '/app/audio', label: 'Audio', icon: Headphones, module: 'Audio Guide' },
-  { href: '/app/more', label: 'More', icon: Menu, module: 'Shell' },
-];
+export const TABS: NavItem[] = SIDEBAR;
 
-/** Demo tools: folded away in the sidebar, listed under More on phones. */
+/** Demo tools: in the avatar menu's "Demo tools" group. */
 export const DEMO: NavItem[] = [
   { href: '/app/scanner', label: 'Staff scanner (demo)', icon: ScanLine, module: 'Demo tools' },
   { href: '/app/system', label: 'System Intelligence', icon: Cpu, module: 'Demo tools' },

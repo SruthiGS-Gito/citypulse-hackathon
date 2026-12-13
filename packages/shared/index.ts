@@ -33,3 +33,5 @@ export * from './ui/CardGrid';
 export * from './ui/Gallery';
 export * from './tags';
 export * from './ui/Disclosure';
+export * from './ui/Page';
+export * from './ui/Controls';

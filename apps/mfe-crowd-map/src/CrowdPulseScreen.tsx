@@ -30,6 +30,7 @@ import {
   Disclosure,
   walkLabel,
   walkMinutes,
+  Page,
 } from '@citypulse/shared';
 import { TREND_TEXT, TrendChart } from './charts/TrendChart';
 import { ConfidenceBar } from './home/CrowdPulseCard';
@@ -130,7 +131,7 @@ export function CrowdPulseScreen({ initialId }: { initialId?: string }) {
   const entries = <EntriesCard state={history} />;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: space[12], gap: space[5] }}>
+    <Page gap={space[5]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexShrink: 1 }}>
           <Activity size={34} color={colors.accent} aria-hidden />
@@ -175,7 +176,7 @@ export function CrowdPulseScreen({ initialId }: { initialId?: string }) {
           </View>
         )}
       </Disclosure>
-    </ScrollView>
+    </Page>
   );
 }
 

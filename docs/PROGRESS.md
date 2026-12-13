@@ -88,6 +88,17 @@ Each phase ends with typecheck, web build and existing tests green.
   lazy <img>, fixed ratios: done. Typecheck, web build, 62 Docker-free tests green.
 - Next: user approves candidates -> download ≤1600 px into apps/shell/assets/photos -> add to photos.ts.
 
+## Photos bundled (13 Dec)
+- 24 approved photos in apps/shell/assets/photos (max 1400 px, JPEG q80, folder 7.3 MB), credits in photos.ts.
+
+## UI redesign (DESIGN.md, 13 Dec)
+- Phase 1 app shell: DONE. Tokens (8 px grid, radius 12/16, type scale, motion, container 1200),
+  GlobalStyles (selection, hover underlines, thin scrollbars, reduced motion), shared Page / Grid /
+  Segmented / IconButton / Tooltip / Popover / InfoButton / StatusWord. Icon rail sidebar, icon top bar,
+  avatar menu with Demo tools, Demo data chip + popover, next-stop button, footer on every page,
+  status words Quiet / Busy / Packed. Typecheck + web build pass.
+- Next: Phase 2 landing (photo carousel).
+
 ## Next
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report
   crowd with live data (all screenshots so far were without the BFF).

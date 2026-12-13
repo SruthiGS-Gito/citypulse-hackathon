@@ -13,14 +13,18 @@ import { Txt } from './Txt';
 export function SimulatedChip({
   freshness = 'From simulated gate scans',
   simulated,
+  inline = false,
 }: {
   freshness?: string;
   /** per-value override, e.g. isSimulatedCrowd(place.crowd) */
   simulated?: boolean;
+  /** Show it in place. Visitor screens leave this off: the top bar's "Demo data" chip covers
+   * them (DESIGN.md, no repeated per-card labels). System Intelligence and proof cards pass it. */
+  inline?: boolean;
 }) {
   const { colors } = useTheme();
   const active = useSimulatedSourcesActive();
-  if (!(simulated ?? active)) return null;
+  if (!inline || !(simulated ?? active)) return null;
   return (
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
       <View

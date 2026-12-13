@@ -9,13 +9,16 @@ export const space = {
   0: 0, 1: 4, 1.5: 6, 2: 8, 2.5: 10, 3: 12, 3.5: 14, 4: 16, 5: 20, 6: 24, 7: 28, 8: 32, 12: 48, 16: 64,
 } as const;
 
+/** Radius rule (DESIGN.md): 12 for controls, 16 for cards. sm/md only for tiny inner marks. */
 export const radius = {
-  sm: 6, // small chips ("Simulated data")
+  sm: 6,
   md: 8,
-  lg: 12, // buttons, inputs
-  xl: 16, // inner panels, list rows, nav items
-  '2xl': 20, // cards (glass)
-  full: 9999, // crowd badges, pills
+  lg: 12, // controls: buttons, inputs, chips, segmented controls, menu items
+  control: 12,
+  xl: 16, // cards, sheets, popovers
+  card: 16,
+  '2xl': 16, // legacy key, now the card radius
+  full: 9999, // round icons, status dots
 } as const;
 
 /** Minimum tap-target heights. */
@@ -29,7 +32,16 @@ export const breakpoints = {
 
 export const layout = {
   sidebarWidth: { md: 256, lg: 288 },
-  maxContentWidth: 1280,
+  /** Icon rail (default) and expanded sidebar widths. */
+  rail: { collapsed: 72, expanded: 240 },
+  /** Top bar, sidebar items and footer share these heights so everything in a bar lines up. */
+  barHeight: 64,
+  footerHeight: 56,
+  /** Centred content container; text blocks never wider than `textMax`. */
+  maxContentWidth: 1200,
+  textMax: 680,
+  /** Card grids: CSS auto-fill with this minimum column width. */
+  gridMin: 280,
   screenGutter: 16,
   bottomTabClearance: 96, // padding so content isn't hidden behind the phone tab bar
 } as const;
@@ -45,3 +57,6 @@ export const elevation = {
 
 /** Media aspect ratios used by cards: every image in a row uses the same one. */
 export const aspect = { wide: 16 / 9, photo: 4 / 3, square: 1 } as const;
+
+/** Motion: hover, sidebar, popovers and route changes. Reduced motion turns all of it off. */
+export const motion = { fast: 150, base: 200, easing: 'ease' } as const;

@@ -1,23 +1,25 @@
 import { Text, type TextProps, type TextStyle } from 'react-native';
 import { useTheme } from '../theme';
-import { fontFamily, fontSize, letterSpacing, lineHeight } from '../tokens/typography';
+import { fontFamily, letterSpacing } from '../tokens/typography';
 
 type Variant = 'micro' | 'display' | 'h2' | 'h3' | 'h4' | 'body' | 'bodyStrong' | 'small' | 'caption' | 'eyebrow';
 type Tone = 'default' | 'muted' | 'subtle' | 'onPrimary' | 'onPrimaryAccent' | 'danger';
 
+/** Scale 12/14/16/20/28/40, line height 1.5 (headings 28+ use 1.25). */
 const variants: Record<Variant, TextStyle> = {
-  micro: { fontFamily: fontFamily.body.bold, fontSize: fontSize.micro, letterSpacing: letterSpacing.wide },
-  display: { fontFamily: fontFamily.heading.bold, fontSize: fontSize['3xl'], lineHeight: fontSize['3xl'] * lineHeight.tight, letterSpacing: letterSpacing.tight },
-  h2: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize['2xl'], lineHeight: fontSize['2xl'] * lineHeight.tight },
-  h3: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize.xl, lineHeight: fontSize.xl * lineHeight.normal },
-  h4: { fontFamily: fontFamily.heading.semibold, fontSize: fontSize.base, lineHeight: fontSize.base * lineHeight.normal },
-  body: { fontFamily: fontFamily.body.regular, fontSize: fontSize.sm, lineHeight: fontSize.sm * lineHeight.relaxed },
-  bodyStrong: { fontFamily: fontFamily.body.semibold, fontSize: fontSize.sm, lineHeight: fontSize.sm * lineHeight.relaxed },
-  small: { fontFamily: fontFamily.body.medium, fontSize: fontSize.xs, lineHeight: fontSize.xs * lineHeight.normal },
-  caption: { fontFamily: fontFamily.body.semibold, fontSize: fontSize.caption },
+  micro: { fontFamily: fontFamily.body.bold, fontSize: 12, lineHeight: 18, letterSpacing: letterSpacing.wide },
+  display: { fontFamily: fontFamily.heading.bold, fontSize: 28, lineHeight: 35, letterSpacing: letterSpacing.tight },
+  h2: { fontFamily: fontFamily.heading.semibold, fontSize: 20, lineHeight: 30 },
+  h3: { fontFamily: fontFamily.heading.semibold, fontSize: 16, lineHeight: 24 },
+  h4: { fontFamily: fontFamily.heading.semibold, fontSize: 16, lineHeight: 24 },
+  body: { fontFamily: fontFamily.body.regular, fontSize: 14, lineHeight: 21 },
+  bodyStrong: { fontFamily: fontFamily.body.semibold, fontSize: 14, lineHeight: 21 },
+  small: { fontFamily: fontFamily.body.medium, fontSize: 12, lineHeight: 18 },
+  caption: { fontFamily: fontFamily.body.semibold, fontSize: 12, lineHeight: 18 },
   eyebrow: {
     fontFamily: fontFamily.body.bold,
-    fontSize: fontSize.caption,
+    fontSize: 12,
+    lineHeight: 18,
     letterSpacing: letterSpacing.wider,
     textTransform: 'uppercase',
   },

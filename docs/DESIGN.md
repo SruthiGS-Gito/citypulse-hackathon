@@ -1,4 +1,59 @@
-# Design
+# Design (redesign, 13 Dec 2026)
+
+One layout system for every visitor screen. Values live in `packages/shared/tokens/`; shared building
+blocks in `packages/shared/ui/` (`Page`, `Grid`, `TextBlock`, `Segmented`, `IconButton`, `Tooltip`,
+`Popover`, `InfoButton`, `StatusWord`). Global web CSS (selection, links, scrollbars, motion) is in
+`apps/shell/src/app/_layout.tsx` (`GlobalStyles`).
+
+## Global rules
+| Rule | Value | Where |
+|---|---|---|
+| Spacing | 8 px grid (`space[1]`=4 only inside components) | `tokens/layout.ts` |
+| Radius | 12 controls (`radius.control`), 16 cards (`radius.card`) | `tokens/layout.ts` |
+| Type scale | 12 / 14 / 16 / 20 / 28 / 40, line height 1.5 (28+ headings 1.25) | `tokens/typography.ts`, `ui/Txt.tsx` |
+| Tap targets | 44 px minimum (`touch.min`) | everywhere |
+| Focus | 3 px ring in `focusRing` colour on `:focus-visible` | `GlobalStyles` |
+| Motion | 150 ms hover, 200 ms sidebar / popovers / route fade; off under `prefers-reduced-motion` | `tokens.motion`, `GlobalStyles` |
+| Container | centred, max 1200 px (720 for settings and forms); text blocks max 680 px | `ui/Page.tsx` |
+| Card grid | CSS `repeat(auto-fill, minmax(280px, 1fr))`, never stretched full width | `Grid` |
+| Segmented controls | ONE container, equal-width segments, same height, centred text (times, place pickers, filters) | `Segmented` |
+| Bars | top bar 64 px (56 phone), sidebar header 64 px so borders line up, footer 56 px; items vertically centred | `layout.barHeight` |
+| Selection | chrome is `user-select: none`; reading pages, popovers and inputs are selectable (`dataSet.selectable`) | `GlobalStyles`, `TextBlock` |
+| Links | no underline until hover / focus | `GlobalStyles` |
+| Scrolling | ONE scroll area per screen (`<Page>`); body never scrolls; sidebar never scrolls; thin themed scrollbars | `Page`, `GlobalStyles` |
+| Icons | icon + tooltip + aria-label instead of text pills: sun/moon theme, globe language, avatar profile, chevron sidebar, ticket pass, (i) details | `IconButton`, `Tooltip` |
+| Images | 16:9 hero, 4:3 cards, cover fit, lazy, alt text, small "Photo: Author, licence" caption; full list on About | `CoverPhoto`, `Gallery` |
+
+## Progressive disclosure
+- **Glance:** photo, name, one status word (Quiet / Busy / Packed: `crowd[level].word`), walk time.
+- **Tap:** more in a sheet or the place page.
+- **Hidden behind (i):** source, confidence, last updated, demo-data explanation, forecast method.
+- Words kept out of visitor screens: "simulated history", "confidence", "hysteresis", "CDC", "pipeline",
+  "p95". They stay in System Intelligence.
+
+## Honesty, quietly
+- One **"Demo data"** chip in the top bar (shown while an enabled source is simulated, D34), with an
+  (i) popover explaining what is simulated. Per-card "Simulated data" chips are gone from visitor
+  screens (`SimulatedChip` only renders with `inline`, used by System Intelligence and proof cards).
+- Footer on every app page: "CityPulse demo, not an official service".
+
+## Colour
+- Light: soft off-white page `#F6F7F9`, white cards, dark grey text `#1F2937`, one calm blue `#1D4ED8`.
+- Dark: deep navy `#0A1328`, cards `#0D1733`, cyan accent. WCAG AA checked in both (Phase 8).
+
+## App shell (Phase 1)
+- Sidebar: icon rail 72 px, chevron expands to 240 px with labels (width transition 200 ms). Items:
+  Home, Explore, CrowdPulse, Audio, Pass, with tooltips when collapsed. Phone: the same five as tabs.
+- Top bar: search left; right: Demo data chip, globe (language), sun/moon (theme), avatar.
+- Avatar menu: Account (Guest), Settings, Help center, Privacy and security, About and credits;
+  "Demo tools" group: Staff scanner, System Intelligence, Run demo scenario, Reset demo.
+- "Your next stop": round ticket button bottom-right of the content area (always above the mini
+  player); tap opens a small card, tap again closes it.
+
+---
+
+# Earlier design notes (superseded where they conflict with the rules above)
+
 
 **Source:** `docs/design/gemini-reference.jsx`, a single-file web prototype with all data hardcoded. It is a **visual and layout reference only**. We don't copy its code or its data. Design values live in `packages/shared/tokens/`.
 

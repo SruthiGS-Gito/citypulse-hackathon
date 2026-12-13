@@ -1,6 +1,6 @@
 import { Activity, BellRing, CircleCheck, CircleX, Clock, Cpu, Gauge, Lightbulb, Play, RotateCcw, ScanLine, TriangleAlert, WifiOff } from 'lucide-react-native';
 import { useState, type ReactNode } from 'react';
-import { ScrollView, View } from 'react-native';
+import { View } from 'react-native';
 import {
   api,
   ApiError,
@@ -23,6 +23,7 @@ import {
   type Attraction,
   type CrowdLevel,
   type SystemMetrics,
+  Page,
 } from '@citypulse/shared';
 import { CacheDemoCard, PipelineCard, SlowGateCard } from './ProofCards';
 
@@ -98,7 +99,7 @@ export function SystemIntelligence() {
   ];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: space[12], gap: space[5] }}>
+    <Page gap={space[5]}>
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: space[3] }}>
         <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
           <Cpu size={30} color={colors.demo} aria-hidden />
@@ -175,7 +176,7 @@ export function SystemIntelligence() {
                 );
               })}
           </View>
-          <SimulatedChip freshness="Levels from simulated gate scans" />
+          <SimulatedChip inline freshness="Levels from simulated gate scans" />
         </GlassCard>
 
         <GlassCard style={{ flex: isWide ? 5 : undefined, width: isWide ? undefined : '100%', gap: space[3] }}>
@@ -209,7 +210,7 @@ export function SystemIntelligence() {
           </Txt>
         </GlassCard>
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 
@@ -295,7 +296,7 @@ function DemoControls({ onDone }: { onDone: () => void }) {
           {msg.text}
         </Txt>
       )}
-      <SimulatedChip freshness="All demo entries are flagged simulated" />
+      <SimulatedChip inline freshness="All demo entries are flagged simulated" />
     </GlassCard>
   );
 }

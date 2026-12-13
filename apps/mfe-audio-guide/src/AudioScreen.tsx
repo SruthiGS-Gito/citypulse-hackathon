@@ -1,6 +1,6 @@
 import { CheckCircle2, CloudOff, Download, Headphones, Play, Search } from 'lucide-react-native';
 import { useState } from 'react';
-import { Pressable, ScrollView, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import {
   Button,
@@ -18,6 +18,7 @@ import {
   useTheme,
   walkMinutes,
   type Walk,
+  Page,
 } from '@citypulse/shared';
 import { PlayButton, StopCover } from './parts';
 import { fmtTime, useAudioPlayer, WALK_ID, type WalkSource } from './player';
@@ -110,7 +111,7 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
   const resume = p.progress && p.stops[p.progress.stop];
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: space[16], gap: space[6] }}>
+    <Page gap={space[6]}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
         <Headphones size={32} color={colors.accent} aria-hidden />
         <Txt variant="display" accessibilityRole="header">
@@ -188,7 +189,7 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
           </CardGrid>
         )}
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 
@@ -205,7 +206,7 @@ export function WalkScreen({ walkId, onBack }: { walkId: string; onBack: () => v
   const playingThis = p.active && p.playing;
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: space[16], gap: space[5] }}>
+    <Page gap={space[5]}>
       <View style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[5], alignItems: isLaptop ? 'flex-end' : 'stretch' }}>
         <View style={{ width: isLaptop ? 280 : '100%', aspectRatio: 16 / 9, borderRadius: radius['2xl'], overflow: 'hidden' }}>
           <RouteArt stops={w.stops} active={p.active ? p.index : -1} height="100%" />
@@ -274,6 +275,6 @@ export function WalkScreen({ walkId, onBack }: { walkId: string; onBack: () => v
       <Txt variant="small" tone="muted">
         "Saved offline" means the text is stored in this browser. The voice is your device's own; some voices (for example "Online" voices) still need a connection.
       </Txt>
-    </ScrollView>
+    </Page>
   );
 }

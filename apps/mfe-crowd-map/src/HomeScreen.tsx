@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { QrCode, Ticket } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   crowdRank,
   EmptyState,
@@ -20,6 +20,7 @@ import {
   TimeSelector,
   useAttractionsAt,
   type TimeChoice,
+  Page,
 } from '@citypulse/shared';
 import { BestNowCard } from './home/BestNowCard';
 import { greeting, homePicks } from './home/homePicks';
@@ -139,10 +140,7 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, nextPass, 
 
   return (
     <View style={{ flex: 1 }}>
-      <ScrollView
-        contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: actionClearance, gap: space[5] }}
-        showsVerticalScrollIndicator={false}
-      >
+      <Page gap={space[5]} clearance={actionClearance}>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'flex-end', justifyContent: 'space-between', gap: space[3] }}>
           <View style={{ gap: space[1], flexShrink: 1 }}>
             <Txt variant="h4" tone="muted">
@@ -174,7 +172,7 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, nextPass, 
           <SimulatedChip freshness="Crowd levels come from simulated gate scans" />
           <PhotoCredits photos={photos} />
         </View>
-      </ScrollView>
+      </Page>
       {/* Phone: the one primary action floats at the bottom. Laptop: it sits inside the Best card. */}
       {!isLaptop && best && (
         <PrimaryAction label="Get timed entry" hint={best.name} icon={<Ticket size={18} color={colors.onCta} />} onPress={() => onGetEntry(best.id)} />

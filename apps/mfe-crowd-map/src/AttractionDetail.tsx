@@ -35,6 +35,7 @@ import {
   PhotoViewer,
   photosFor,
   tagsOf,
+  Page,
 } from '@citypulse/shared';
 import { TREND_TEXT, TrendChart } from './charts/TrendChart';
 import { ConfidenceBar } from './home/CrowdPulseCard';
@@ -82,7 +83,7 @@ export function AttractionDetail({
     );
 
   return (
-    <ScrollView contentContainerStyle={{ padding: isLaptop ? 0 : space[4], paddingBottom: actionClearance, gap: space[5] }}>
+    <Page gap={space[5]} clearance={actionClearance}>
       <Hero a={a} photo={photo} count={gallery.length} onOpenPhotos={() => setViewer(0)} onBack={onBack} height={isLaptop ? 320 : 260} />
       {gallery.length > 1 && <ThumbStrip photos={gallery} onOpen={setViewer} />}
       {viewer !== null && gallery.length > 0 && <PhotoViewer photos={gallery} start={viewer} name={a.name} onClose={() => setViewer(null)} />}
@@ -100,7 +101,7 @@ export function AttractionDetail({
           <ReportCrowd attractionId={a.id} placeName={a.name} />
         </View>
       </View>
-    </ScrollView>
+    </Page>
   );
 }
 

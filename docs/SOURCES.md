@@ -207,3 +207,9 @@ Keep: P1, P2, P4, P9, P10, P11, P13, P15, P16, P17, P18, P19, P20, P21, P23, P24
 Reject: P3 (statue, not the building), P5 (street scene with people), P6 (can't tell which building),
 P7 (Padmatheertham temple tank in frame), P8 (Napier already has 4), P12 (identifiable people),
 P14 (a sign, not the building), P22 (identifiable people). Kuthiramalika is left with no photo, so it shows an illustration.
+
+### Bundled 2026-12-13 (24 approved photos)
+The 24 "Keep" candidates are bundled in `apps/shell/assets/photos/<place>-<n>.jpg`. They came from Commons' own
+renders and were re-encoded to max 1400 px on the long side at JPEG quality 80. The two older photos
+(napier-museum.jpg, kanakakkunnu-palace.jpg) were re-encoded the same way. Folder total 7.3 MB. Each file's author, licence
+and page link are in `apps/shell/src/photos.ts`, copied from the API metadata above. Change made: resized and re-compressed only.

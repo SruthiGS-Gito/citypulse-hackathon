@@ -1,12 +1,12 @@
 import { useRouter, type Href } from 'expo-router';
-import { Sparkles } from 'lucide-react-native';
+import { CircleHelp, Sparkles } from 'lucide-react-native';
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import { brand, Button, layout, space, touch, Txt, useBreakpoint, useTheme } from '@citypulse/shared';
+import { brand, Button, IconButton, layout, space, touch, Txt, useBreakpoint, useTheme } from '@citypulse/shared';
 import { Logo, ThemeToggle } from './AppShell';
 
-export function TextLink({ label, href, onPress }: { label: string; href?: Href; onPress?: () => void }) {
+export function TextLink({ label, href, onPress, subtle = false }: { label: string; href?: Href; onPress?: () => void; subtle?: boolean }) {
   const { colors } = useTheme();
   const router = useRouter();
   return (
@@ -16,7 +16,7 @@ export function TextLink({ label, href, onPress }: { label: string; href?: Href;
       onPress={onPress ?? (() => href && router.navigate(href))}
       style={{ minHeight: touch.min, justifyContent: 'center', paddingHorizontal: space[2] }}
     >
-      <Txt variant="bodyStrong" color={colors.text} style={{ textDecorationLine: 'underline' }}>
+      <Txt variant={subtle ? 'small' : 'bodyStrong'} color={subtle ? colors.textMuted : colors.accent}>
         {label}
       </Txt>
     </Pressable>
@@ -54,53 +54,48 @@ export function DemoDataChip() {
 function PublicHeader() {
   const { colors } = useTheme();
   const router = useRouter();
-  const { isLaptop, width } = useBreakpoint();
+  const { width } = useBreakpoint();
   return (
     <View
       role="banner"
       style={{
+        height: layout.barHeight,
         flexDirection: 'row',
         alignItems: 'center',
-        justifyContent: 'space-between',
-        gap: space[3],
+        gap: space[2],
         paddingHorizontal: space[4],
-        paddingVertical: space[2],
         borderBottomWidth: 1,
-        borderBottomColor: colors.glassBorder,
+        borderBottomColor: colors.border,
       }}
     >
-      <Pressable accessibilityRole="link" accessibilityLabel="CityPulse home" onPress={() => router.navigate('/')} style={{ minHeight: touch.min, justifyContent: 'center' }}>
+      <Pressable accessibilityRole="link" accessibilityLabel="CityPulse home" onPress={() => router.navigate('/')} style={{ height: touch.min, justifyContent: 'center' }} {...({ dataSet: { nounderline: 'true' } } as object)}>
         <Logo compact />
       </Pressable>
-      <View role="navigation" accessibilityLabel="Site" style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-        {isLaptop && <TextLink label="Help center" href="/help" />}
-        {isLaptop && <TextLink label="About" href="/about" />}
-        <ThemeToggle compact />
-        <Button label={width < 430 ? 'Open app' : 'Open CityPulse'} accessibilityLabel="Open CityPulse" onPress={() => router.navigate('/app')} />
-      </View>
+      <View style={{ flex: 1 }} />
+      <IconButton label="Help center" onPress={() => router.navigate('/help')}>
+        <CircleHelp size={20} color={colors.text} aria-hidden />
+      </IconButton>
+      <ThemeToggle />
+      <Button label={width < 430 ? 'Open app' : 'Open CityPulse'} accessibilityLabel="Open CityPulse" onPress={() => router.navigate('/app')} />
     </View>
   );
 }
 
+/** Slim footer for public pages (same links and line as the app footer). */
 export function SiteFooter() {
   const { colors } = useTheme();
   return (
     <View
       role="contentinfo"
-      style={{ borderTopWidth: 1, borderTopColor: colors.glassBorder, paddingHorizontal: space[4], paddingVertical: space[6], gap: space[3] }}
+      style={{ minHeight: layout.footerHeight, flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'center', columnGap: space[4], paddingHorizontal: space[4], paddingVertical: space[2], borderTopWidth: 1, borderTopColor: colors.border }}
     >
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2], alignItems: 'center' }}>
-        <TextLink label="Help center" href="/help" />
-        <TextLink label="Privacy" href="/privacy" />
-        <TextLink label="Terms" href="/terms" />
-        <TextLink label="Data sources and credits" href="/about" />
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3], alignItems: 'center' }}>
-        <DemoDataChip />
-        <Txt variant="small" tone="muted">
-          {brand.appName} {brand.version} · {brand.city} · a hackathon demo, not an official service
-        </Txt>
-      </View>
+      <TextLink subtle label="Help" href="/help" />
+      <TextLink subtle label="Privacy" href="/privacy" />
+      <TextLink subtle label="Terms" href="/terms" />
+      <TextLink subtle label="Credits" href="/about" />
+      <Txt variant="small" tone="subtle">
+        {brand.appName} {brand.version} · CityPulse demo, not an official service. Crowd data is simulated.
+      </Txt>
     </View>
   );
 }
@@ -113,7 +108,11 @@ export function PublicPage({ children, wide = false }: { children: ReactNode; wi
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
       <PublicHeader />
       <ScrollView contentContainerStyle={{ flexGrow: 1 }}>
-        <View role="main" style={{ flexGrow: 1, width: '100%', maxWidth: wide ? layout.maxContentWidth : 760, alignSelf: 'center', padding: space[4], gap: space[6] }}>
+        <View
+          role="main"
+          {...({ dataSet: { selectable: 'true' } } as object)}
+          style={{ flexGrow: 1, width: '100%', maxWidth: wide ? layout.maxContentWidth : layout.textMax + space[8], alignSelf: 'center', padding: space[4], paddingBottom: space[12], gap: space[6] }}
+        >
           {children}
         </View>
         <SiteFooter />

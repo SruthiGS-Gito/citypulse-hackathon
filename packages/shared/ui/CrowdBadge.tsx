@@ -1,7 +1,7 @@
 import { CircleCheck, CircleHelp, Clock, TriangleAlert } from 'lucide-react-native';
 import { View } from 'react-native';
 import { useTheme } from '../theme';
-import { crowdStyle, type CrowdLevel } from '../tokens/crowd';
+import { crowd, crowdStyle, type CrowdLevel } from '../tokens/crowd';
 import { radius, space } from '../tokens/layout';
 import { Txt } from './Txt';
 
@@ -73,6 +73,22 @@ export function CrowdLegend({ compact = false }: { compact?: boolean }) {
           </Txt>
         </View>
       ))}
+    </View>
+  );
+}
+
+/** Glance status: a coloured dot and one word (Quiet, Busy, Packed). Nothing when there's no level. */
+export function StatusWord({ level, suffix = '' }: { level: CrowdLevel | null; suffix?: string }) {
+  const { name } = useTheme();
+  if (!level) return null;
+  const c = crowd[level];
+  return (
+    <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6 }} accessible accessibilityLabel={`${c.word}${suffix}`}>
+      <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: c.fill[name].solid }} />
+      <Txt variant="small" color={c.badge[name].text}>
+        {c.word}
+        {suffix}
+      </Txt>
     </View>
   );
 }
