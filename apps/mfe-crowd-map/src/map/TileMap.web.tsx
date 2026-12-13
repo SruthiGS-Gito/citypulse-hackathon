@@ -55,6 +55,8 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
   const fitted = useRef(false);
   const onPress = useRef(onPinPress);
   onPress.current = onPinPress;
+  const itemsRef = useRef(items);
+  itemsRef.current = items;
 
   // create the map once
   useEffect(() => {
@@ -74,6 +76,14 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
       minZoom: 10,
       maxZoom: 18,
     });
+    // Leaflet focuses the map on press; inside our scroll area that focus scrolls the page a little,
+    // the pin moves under the pointer and Leaflet treats the tap as a drag (no click). Focus first,
+    // without scrolling, so the tap stays a tap.
+    const focusNoScroll = () => {
+      if (interactive && document.activeElement !== el && !el.contains(document.activeElement)) el.focus({ preventScroll: true });
+    };
+    el.addEventListener('pointerdown', focusNoScroll, true);
+    el.addEventListener('mousedown', focusNoScroll, true);
     L.tileLayer(TILE_URL, { maxZoom: 19, attribution: ATTRIBUTION, crossOrigin: false }).addTo(m);
     m.attributionControl.setPrefix(false);
     m.setView([8.5089, 76.9551], 13);
@@ -85,6 +95,8 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
     ro.observe(el);
     return () => {
       ro.disconnect();
+      el.removeEventListener('pointerdown', focusNoScroll, true);
+      el.removeEventListener('mousedown', focusNoScroll, true);
       m.remove();
       map.current = null;
     };
@@ -111,7 +123,7 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
     const near = items.filter((a) => !a.dayTrip);
     const pts = (near.length ? near : items).map((a) => [a.location.lat, a.location.lng] as [number, number]);
     if (!fitted.current && pts.length) {
-      m.fitBounds(L.latLngBounds(pts), { padding: [60, 60], maxZoom: 15, animate: false });
+      m.fitBounds(L.latLngBounds(pts), { ...clearOfControls(controlsSide), maxZoom: 15, animate: false });
       fitted.current = true;
     }
     if (route && route.length > 1) {
@@ -177,13 +189,14 @@ export function TileMap({ items, selectedId, onPinPress, wordFor, interactive = 
   // pan to a selected place if it is off-screen
   useEffect(() => {
     const m = map.current;
-    const a = items.find((x) => x.id === selectedId);
+    const a = itemsRef.current.find((x) => x.id === selectedId);
     if (m && a && !m.getBounds().pad(-0.15).contains([a.location.lat, a.location.lng])) m.panTo([a.location.lat, a.location.lng]);
-  }, [selectedId, items]);
+    // only when the selection changes: data refreshes (every few seconds) must not pull the map back
+  }, [selectedId]);
 
   const fit = () => {
     const m = map.current;
-    if (m && items.length) m.flyToBounds(L.latLngBounds(items.map((a) => [a.location.lat, a.location.lng] as [number, number])), { padding: [60, 60], maxZoom: 15, duration: 0.6 });
+    if (m && items.length) m.flyToBounds(L.latLngBounds(items.map((a) => [a.location.lat, a.location.lng] as [number, number])), { ...clearOfControls(controlsSide), maxZoom: 15, duration: 0.6 });
   };
 
   return (
@@ -235,6 +248,11 @@ function MapButton({ label, onPress, children, wide }: { label: string; onPress:
       {children}
     </Pressable>
   );
+}
+
+/** Fit padding that keeps every pin clear of the zoom / Fit buttons (about 72 px wide) and the attribution. */
+function clearOfControls(side: 'left' | 'right'): { paddingTopLeft: [number, number]; paddingBottomRight: [number, number] } {
+  return side === 'right' ? { paddingTopLeft: [40, 40], paddingBottomRight: [96, 48] } : { paddingTopLeft: [96, 40], paddingBottomRight: [40, 48] };
 }
 
 /** Names show on hover, on the selected pin, and from this zoom on. */

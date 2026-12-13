@@ -1,6 +1,6 @@
-import { PlayCircle, TrendingDown, TrendingUp, Minus as Flat } from 'lucide-react-native';
+import { BarChart3, PlayCircle, TrendingDown, TrendingUp, Minus as Flat, X } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   ago,
   api,
@@ -8,7 +8,6 @@ import {
   CrowdBadge,
   CrowdLegend,
   crowdStyle,
-  Disclosure,
   ErrorState,
   GlassCard,
   InfoButton,
@@ -16,8 +15,6 @@ import {
   LoadingSkeleton,
   Page,
   radius,
-  RingGauge,
-  Segmented,
   space,
   TimeSelector,
   Txt,
@@ -27,13 +24,21 @@ import {
   usePolling,
   useRequest,
   useTheme,
-  walkLabel,
-  walkMinutes,
   type CrowdHistory,
   type CrowdLevel,
   type TimeChoice,
   PageHeader,
+  Card,
+  crowdRank,
+  Grid,
+  IconButton,
+  PhotoFrame,
+  photosFor,
+  SectionTitle,
+  type Attraction,
+  type Photo,
 } from '@citypulse/shared';
+import { homeWord, queueLine } from './home/homePicks';
 import { TREND_TEXT, TrendChart } from './charts/TrendChart';
 import { findCandidates } from './home/QuieterNotice';
 import { ReportCrowd } from './ReportCrowd';
@@ -42,128 +47,101 @@ import { levelOf } from './map/SchematicMap';
 import { shortName } from './map/schematic';
 
 /**
- * CrowdPulse: one place at a glance. One equal-width place row, a large ring with one sentence,
- * the time control, and the big "How busy is it?" buttons. Numbers, trend and gate entries live
- * in "More details". With no live data we never say "we can't say": we show the usual pattern
- * from the forecast (if there is one) and a "Try demo data" button.
+ * CrowdPulse for a normal visitor: one big sentence for the selected place ("Quiet right now.
+ * Good time to go.") with one status chip and one look-ahead line, then every place as a small
+ * card (photo, name, one word, one colour). The chart, thresholds, counts and recent entries sit
+ * behind one "Details" button. With no live data: the general tip and "See how it works".
  */
-export function CrowdPulseScreen({ initialId, onRunDemo }: { initialId?: string; onRunDemo?: () => Promise<unknown> }) {
-  const { colors, name } = useTheme();
-  const { isWide, isLaptop } = useBreakpoint();
+export function CrowdPulseScreen({ initialId, onRunDemo, photos = [] }: { initialId?: string; onRunDemo?: () => Promise<unknown>; photos?: Photo[] }) {
+  const { colors } = useTheme();
+  const { isLaptop } = useBreakpoint();
   const now = useNow(1000);
   const [when, setWhen] = useState<TimeChoice>('now');
   const { places, timeline, timelineError } = useAttractionsAt(when);
   const [chosen, setChosen] = useState<string | undefined>(initialId);
+  const [details, setDetails] = useState(false);
   const featured = places.status === 'success' ? pickFeatured(places.data) : undefined;
   const id = chosen ?? featured?.id;
   const history = usePolling(id ? (s) => api.history(id, s) : null, 5000, [id]);
   const a = places.status === 'success' ? places.data.find((p) => p.id === id) : undefined;
   const level = a ? levelOf(a) : null;
-  const pattern = useUsualPattern(when === 'now' && a && !level ? a.id : null);
+  const ahead = useAhead(when === 'now' && a ? a.id : null);
 
   let content;
-  if (places.status === 'loading') content = <LoadingSkeleton blocks={[48, 280, 120]} />;
+  if (places.status === 'loading') content = <LoadingSkeleton blocks={[220, 48, 240]} />;
   else if (places.status === 'error') content = <ErrorState title="Can't load CrowdPulse" message="The CityPulse server didn't respond." onRetry={places.reload} />;
-  else if (!a) content = <ErrorState title="Nothing to show" message="No attraction selected." />;
+  else if (!a) content = <ErrorState title="Nothing to show" message="No place selected." />;
   else {
-    const s = crowdStyle(level);
-    const pct = level ? (a.crowd.percent ?? 0) : null;
-    const trend = when === 'now' && history.status === 'success' ? history.data.trend : null;
+    const list = places.data.filter((p) => !p.dayTrip);
+    const photo = photosFor(photos, a.id)[0];
+    const line = level && when === 'now' ? aheadLine(level, ahead) : null;
     const alt = level === 'amber' || level === 'red' ? findCandidates(places.data).find((c) => c.busy.id === a.id) : undefined;
-    const altWalk = alt ? walkLabel(walkMinutes(a.location, alt.place.location)) : '';
-    const sentence = level ? plainSentence(a.name, level, when, trend) : noDataSentence(a.name, when, pattern);
 
-    const glance = (
-      <View style={{ flexDirection: isLaptop ? 'row' : 'column', alignItems: 'center', gap: isLaptop ? space[8] : space[4], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
-        <View accessible accessibilityLabel={level ? `${a.name}: ${s.word}` : `${a.name}: no live reading`}>
-          <RingGauge percent={pct} level={level} size={isLaptop ? 220 : 188} stroke={18}>
-            {level ? (
-              <Txt variant="display" color={s.badge[name].text} style={{ fontSize: 28 }}>
-                {s.word}
+    const top = (
+      <Card padded={false} style={{ overflow: 'hidden' }}>
+        <View style={{ flexDirection: isLaptop ? 'row' : 'column-reverse' }}>
+          <View style={{ flex: 1, minWidth: 0, padding: space[6], gap: space[3], justifyContent: 'center' }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+              <Txt variant="small" tone="muted" style={{ fontWeight: '600' }}>
+                {a.name}
+                {level && a.crowd.updatedAt && when === 'now' ? ` · updated ${ago(a.crowd.updatedAt, now)}` : ''}
               </Txt>
-            ) : (
-              <Txt variant="h4" tone="muted" style={{ textAlign: 'center' }}>
-                No live{'\n'}reading
-              </Txt>
-            )}
-          </RingGauge>
-        </View>
-        <View style={{ flex: isLaptop ? 1 : undefined, gap: space[3], alignItems: isLaptop ? 'flex-start' : 'center', maxWidth: 560 }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
-            <Txt variant="small" tone="subtle">
-              {level && a.crowd.updatedAt
-                ? when === 'now'
-                  ? `${places.stale ? 'Last update' : 'Updated'} ${ago(a.crowd.updatedAt, now)}`
-                  : TIME_WORDS[when][0].toUpperCase() + TIME_WORDS[when].slice(1)
-                : 'Right now'}
+              <InfoButton label="Where this comes from" align="left">
+                <Txt variant="h4">Where this comes from</Txt>
+                <Txt variant="small" tone="muted">
+                  Levels come from gate entries in the last 45 minutes. In this demo the entries come from a scan simulator, not real
+                  visitors.
+                </Txt>
+                {timeline && (
+                  <Txt variant="small" tone="muted">
+                    {plainLabel(timeline.label)}: {timeline.why}
+                  </Txt>
+                )}
+              </InfoButton>
+            </View>
+            <Txt variant="display" accessibilityRole="header" aria-level={2} accessibilityLiveRegion="polite" aria-live="polite">
+              {headline(level, when)}
             </Txt>
-            <InfoButton label="Where this comes from" align="left">
-              <Txt variant="h4">Where this comes from</Txt>
-              <Txt variant="small" tone="muted">
-                Levels come from gate entries in the last 45 minutes. In this demo the entries come from a scan simulator,
-                not real visitors.
-              </Txt>
-              {timeline && <Txt variant="small" tone="muted">{plainLabel(timeline.label)}: {timeline.why}</Txt>}
-            </InfoButton>
-          </View>
-          <Txt variant="h2" accessibilityRole="header" aria-level={2} accessibilityLiveRegion="polite" aria-live="polite" style={{ textAlign: isLaptop ? 'left' : 'center' }}>
-            {sentence}
-          </Txt>
-          {!level && when === 'now' && onRunDemo && <TryDemo run={onRunDemo} />}
-          {alt ? (
-            <View style={{ gap: space[2], alignItems: isLaptop ? 'flex-start' : 'center' }}>
-              <Txt tone="muted" style={{ textAlign: isLaptop ? 'left' : 'center' }}>{`${alt.place.name} is quiet right now, ${altWalk.toLowerCase().replace('~', 'about ')} away.`}</Txt>
-              <Button kind="neutral" label={`See ${shortName(alt.place.name)}`} onPress={() => setChosen(alt.place.id)} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[3] }}>
+              <CrowdBadge level={level} word={homeWord(level)} />
+              {line && <Txt tone="muted">{line}</Txt>}
+              {!level && when === 'now' && <Txt tone="muted">General tip, not live data.</Txt>}
             </View>
-          ) : null}
-        </View>
-      </View>
-    );
-
-    const details = (
-      <View style={{ gap: space[4] }}>
-        <View style={{ gap: space[2] }}>
-          <Txt variant="bodyStrong">{level ? `About ${pct!.toFixed(0)}% of the usual capacity` : 'No gate entries in the last 45 minutes'}</Txt>
-          {level && <SureBar value={a.crowd.confidence} />}
-          <Txt variant="small" tone="subtle">
-            Quiet below 60%, Busy from 60%, Packed from 85%. A level only changes after a clear move, so it doesn&apos;t flicker.
-          </Txt>
-          <CrowdLegend />
-        </View>
-        {isWide ? (
-          <View style={{ flexDirection: 'row', gap: space[4], alignItems: 'flex-start' }}>
-            <View style={{ flex: 3 }}>
-              <TrendCard state={history} />
-            </View>
-            <View style={{ flex: 2 }}>
-              <EntriesCard state={history} />
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[3], marginTop: space[2] }}>
+              {!level && when === 'now' && onRunDemo && <RunDemo run={onRunDemo} label="See how it works" />}
+              {alt && <Button kind="neutral" label={`Try ${shortName(alt.place.name)}, quiet now`} onPress={() => setChosen(alt.place.id)} />}
+              <Button kind="neutral" label={details ? 'Hide details' : 'Details'} icon={<BarChart3 size={16} color={colors.text} aria-hidden />} onPress={() => setDetails((d) => !d)} />
             </View>
           </View>
-        ) : (
-          <>
-            <TrendCard state={history} />
-            <EntriesCard state={history} />
-          </>
-        )}
-      </View>
+          <View style={{ width: isLaptop ? '38%' : '100%', maxWidth: isLaptop ? 460 : undefined }}>
+            <PhotoFrame photo={photo} category={a.category} name={a.name} ratio={isLaptop ? 'photo' : 'wide'} fill={isLaptop} />
+          </View>
+        </View>
+      </Card>
     );
 
     content = (
       <>
-        <Segmented
-          label="Place"
-          scroll
-          segmentWidth={176}
-          segments={places.data.filter((p) => !p.dayTrip).map((p) => ({ value: p.id, label: shortName(p.name), a11y: p.name }))}
-          value={a.id}
-          onChange={setChosen}
-        />
+        {top}
+        {details && (
+          <DetailsPanel
+            place={a}
+            level={level}
+            history={history}
+            onClose={() => setDetails(false)}
+            onRunDemo={onRunDemo}
+          />
+        )}
         <TimeSelector value={when} onChange={setWhen} timeline={timeline} error={timelineError} />
-        {glance}
+        <View style={{ gap: space[3] }}>
+          <SectionTitle>Every place</SectionTitle>
+          <Grid min={280}>
+            {list.map((p) => (
+              <PlaceChip key={p.id} a={p} photo={photosFor(photos, p.id)[0]} selected={p.id === a.id} onPress={() => setChosen(p.id)} />
+            ))}
+          </Grid>
+        </View>
         {when === 'now' && <ReportCrowd attractionId={a.id} placeName={shortName(a.name)} />}
-        <Disclosure title="More details" hint="Share of capacity, trend and recent gate entries">
-          {details}
-        </Disclosure>
       </>
     );
   }
@@ -176,43 +154,138 @@ export function CrowdPulseScreen({ initialId, onRunDemo }: { initialId?: string;
   );
 }
 
-/** BFF labels can say "simulated history"; visitors read "demo history" (DESIGN.md wording). */
-export const plainLabel = (s: string) => s.replace(/simulated history/gi, 'demo history');
+/** The big sentence. Words only; numbers live in Details. */
+export function headline(level: CrowdLevel | null, when: TimeChoice): string {
+  if (!level) return when === 'now' ? queueLine(null) + '.' : `No forecast ${TIME_WORDS[when]} yet.`;
+  const word = level === 'green' ? 'Quiet' : level === 'amber' ? 'Busy' : 'Packed';
+  if (when === 'now') return level === 'green' ? 'Quiet right now. Good time to go.' : level === 'amber' ? 'Busy right now.' : 'Packed right now. Try later.';
+  if (when === 'earlier') return `${word} at its busiest hour earlier today.`;
+  return `Likely ${word.toLowerCase()} ${TIME_WORDS[when]}.`;
+}
 
-/**
- * The usual pattern for a place with no live reading: the first forecast hour (+1/+2/+3 h) that has
- * a level, from GET /api/v1/crowd/at. Null when there is no forecast.
- */
-function useUsualPattern(id: string | null): { level: CrowdLevel; at: string } | null {
+/** "4 PM" in IST. */
+export function hourWord(at: string | number): string {
+  const h = Number(istTime(at).slice(0, 2));
+  return `${h % 12 || 12} ${h < 12 ? 'AM' : 'PM'}`;
+}
+
+/** One look-ahead line from the +1/+2/+3 h forecast: the first hour the level changes. */
+export function aheadLine(level: CrowdLevel, ahead: { level: CrowdLevel | null; at: string }[]): string | null {
+  const known = ahead.filter((x): x is { level: CrowdLevel; at: string } => !!x.level);
+  if (!known.length) return null;
+  const change = known.find((x) => crowdRank[x.level] !== crowdRank[level]);
+  if (!change) return `Likely to stay ${homeWord(level).toLowerCase()} for the next ${known.length === 1 ? 'hour' : `${known.length} hours`}`;
+  return `${crowdRank[change.level] > crowdRank[level] ? 'Busier' : 'Quieter'} after ${hourWord(change.at)}`;
+}
+
+/** Forecast levels for one place at +1, +2 and +3 h (GET /api/v1/crowd/at). */
+function useAhead(id: string | null): { level: CrowdLevel | null; at: string }[] {
   const h1 = useRequest(id ? (s) => api.crowdAt('+1h', s) : null, [id]);
   const h2 = useRequest(id ? (s) => api.crowdAt('+2h', s) : null, [id]);
   const h3 = useRequest(id ? (s) => api.crowdAt('+3h', s) : null, [id]);
-  if (!id) return null;
+  if (!id) return [];
+  const out: { level: CrowdLevel | null; at: string }[] = [];
   for (const r of [h1, h2, h3]) {
     if (r.status !== 'success') continue;
     const p = r.data.places.find((x) => x.attractionId === id);
-    if (p?.level) return { level: p.level, at: p.at ?? r.data.at };
+    out.push({ level: p?.level ?? null, at: p?.at ?? r.data.at });
   }
-  return null;
+  return out;
 }
 
-function noDataSentence(place: string, when: TimeChoice, pattern: { level: CrowdLevel; at: string } | null): string {
-  if (when !== 'now') return `No forecast for ${place} ${TIME_WORDS[when]} yet.`;
-  if (pattern) {
-    const how = pattern.level === 'green' ? 'quiet' : pattern.level === 'amber' ? 'busy' : 'packed';
-    return `${place} is usually ${how} around ${istTime(pattern.at)}.`;
-  }
-  return `No live reading for ${place} right now.`;
+/** A small place card: photo, name, one status word in its colour. Selecting shows it on top. */
+function PlaceChip({ a, photo, selected, onPress }: { a: Attraction; photo?: Photo; selected: boolean; onPress: () => void }) {
+  const { colors, name } = useTheme();
+  const level = levelOf(a);
+  const s = crowdStyle(level);
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityState={{ selected }}
+      accessibilityLabel={`${a.name}: ${homeWord(level)}`}
+      onPress={onPress}
+      style={(st) => ({
+        borderRadius: radius.card,
+        overflow: 'hidden',
+        borderWidth: selected ? 2 : 1,
+        borderColor: selected ? colors.primary : colors.border,
+        backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceMuted : colors.surface,
+      })}
+    >
+      <PhotoFrame photo={photo} category={a.category} name={a.name} ratio="wide" />
+      <View style={{ padding: space[3], gap: space[1] }}>
+        <Txt variant="bodyStrong" numberOfLines={1}>
+          {a.name}
+        </Txt>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+          <View aria-hidden style={{ width: 10, height: 10, borderRadius: 5, backgroundColor: level ? s.badge[name].text : colors.textSubtle }} />
+          <Txt variant="small" color={level ? s.badge[name].text : colors.textMuted} style={{ fontWeight: '600' }}>
+            {homeWord(level)}
+          </Txt>
+        </View>
+      </View>
+    </Pressable>
+  );
 }
 
-function TryDemo({ run }: { run: () => Promise<unknown> }) {
+/** Everything a visitor doesn't need at a glance: share of capacity, rules, trend, recent entries. */
+function DetailsPanel({
+  place,
+  level,
+  history,
+  onClose,
+  onRunDemo,
+}: {
+  place: Attraction;
+  level: CrowdLevel | null;
+  history: HistoryState;
+  onClose: () => void;
+  onRunDemo?: () => Promise<unknown>;
+}) {
+  const { colors } = useTheme();
+  const { isWide } = useBreakpoint();
+  const pct = level ? (place.crowd.percent ?? 0) : null;
+  return (
+    <Card style={{ gap: space[4] }} nativeID="crowd-details">
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+        <Txt variant="h3" accessibilityRole="header" aria-level={2}>
+          Details: {place.name}
+        </Txt>
+        <IconButton label="Close details" onPress={onClose}>
+          <X size={20} color={colors.text} aria-hidden />
+        </IconButton>
+      </View>
+      <View style={{ gap: space[2] }}>
+        <Txt variant="bodyStrong">{pct !== null ? `About ${pct.toFixed(0)}% of the usual capacity` : 'No live reading right now'}</Txt>
+        {level && <SureBar value={place.crowd.confidence} />}
+        <Txt variant="small" tone="subtle">
+          Quiet below 60%, Busy from 60%, Packed from 85%. A level only changes after a clear move, so it doesn&apos;t flicker.
+        </Txt>
+        <CrowdLegend />
+      </View>
+      <View style={{ flexDirection: isWide ? 'row' : 'column', gap: space[4], alignItems: isWide ? 'flex-start' : 'stretch' }}>
+        <View style={{ flex: isWide ? 3 : undefined }}>
+          <TrendCard state={history} />
+        </View>
+        <View style={{ flex: isWide ? 2 : undefined }}>
+          <EntriesCard state={history} place={shortName(place.name)} onRunDemo={onRunDemo} />
+        </View>
+      </View>
+    </Card>
+  );
+}
+
+/** BFF labels can say "simulated history"; visitors read "demo history" (DESIGN.md wording). */
+export const plainLabel = (s: string) => s.replace(/simulated history/gi, 'demo history');
+
+function RunDemo({ run, label }: { run: () => Promise<unknown>; label: string }) {
   const { colors } = useTheme();
   const [state, setState] = useState<'idle' | 'busy' | 'done' | 'error'>('idle');
   return (
     <View style={{ gap: space[1] }}>
       <Button
-        kind="neutral"
-        label={state === 'busy' ? 'Starting…' : state === 'done' ? 'Demo data on its way' : 'Try demo data'}
+        kind="primary"
+        label={state === 'busy' ? 'Starting…' : state === 'done' ? 'Demo data on its way' : label}
         icon={<PlayCircle size={16} color={colors.text} aria-hidden />}
         disabled={state === 'busy' || state === 'done'}
         onPress={async () => {
@@ -265,7 +338,7 @@ const TIME_WORDS: Record<TimeChoice, string> = {
 
 /** The one plain sentence at the top. Words only; numbers live in Analyst details. */
 export function plainSentence(place: string, level: CrowdLevel | null, when: TimeChoice, trend: CrowdHistory['trend'] | null): string {
-  if (!level) return noDataSentence(place, when, null);
+  if (!level) return when === 'now' ? `No live reading for ${place} right now.` : `No forecast for ${place} ${TIME_WORDS[when]} yet.`;
   const how = level === 'green' ? 'quiet' : level === 'amber' ? 'busy' : 'packed';
   const verb = when === 'now' ? 'is' : when === 'earlier' ? 'was' : 'is likely to be';
   const tail = when === 'earlier' ? ' at its busiest hour earlier today' : ` ${TIME_WORDS[when]}`;
@@ -309,27 +382,36 @@ function TrendCard({ state }: { state: HistoryState }) {
   );
 }
 
-function EntriesCard({ state }: { state: HistoryState }) {
+function EntriesCard({ state, place, onRunDemo }: { state: HistoryState; place: string; onRunDemo?: () => Promise<unknown> }) {
   const { colors } = useTheme();
-  const now = useNow(1000);
   if (state.status !== 'success') return null;
   const e = state.data.entries;
   return (
     <GlassCard style={{ gap: space[2] }}>
       <Txt variant="h3">Recent entries</Txt>
-      <Txt variant="small" tone="subtle">
-        Gate entries in the last 45 minutes, newest first, with the crowd level right after each one.
-      </Txt>
       {e.length === 0 ? (
-        <Txt tone="muted">No entries in the last 45 minutes.</Txt>
+        onRunDemo ? (
+          <View style={{ alignItems: 'flex-start' }}>
+            <RunDemo run={onRunDemo} label="Run demo scenario" />
+          </View>
+        ) : (
+          <Txt tone="muted">None in the last 45 minutes.</Txt>
+        )
       ) : (
         e.map((x, i) => (
           <View
             key={`${x.t}-${i}`}
-            style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingVertical: space[2], borderTopWidth: i ? 1 : 0, borderTopColor: colors.glassBorder }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], minHeight: 40, borderTopWidth: i ? 1 : 0, borderTopColor: colors.border }}
           >
-            <Txt>Entry {ago(x.t, now)}</Txt>
-            <CrowdBadge level={x.level} size="sm" />
+            <Txt variant="bodyStrong" style={{ width: 56 }}>
+              {istTime(x.t)}
+            </Txt>
+            <Txt style={{ flex: 1 }} numberOfLines={1}>
+              {place}
+            </Txt>
+            <Txt variant="small" tone="muted">
+              Admitted
+            </Txt>
           </View>
         ))
       )}

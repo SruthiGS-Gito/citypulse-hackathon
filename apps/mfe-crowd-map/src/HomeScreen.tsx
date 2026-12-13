@@ -97,8 +97,8 @@ export function HomeScreen({ onOpenAttraction, onGetEntry, onRunDemo, photos = [
     const three = (
       <View style={{ gap: space[3] }}>
         <SectionTitle>Also nearby</SectionTitle>
-        <Grid min={320}>
-          {picks.more.slice(0, 3).map((a) => (
+        <Grid min={280}>
+          {picks.more.slice(0, 4).map((a) => (
             <PlaceCard key={a.id} a={a} photo={photoById[a.id]} onOpen={onOpenAttraction} showStatus={!picks.noData} />
           ))}
         </Grid>

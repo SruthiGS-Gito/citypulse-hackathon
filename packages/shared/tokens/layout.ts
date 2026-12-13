@@ -38,7 +38,14 @@ export const layout = {
   barHeight: 64,
   footerHeight: 56,
   /** Centred content container; text blocks never wider than `textMax`. */
-  maxContentWidth: 1200,
+  /** wide screens use the space: up to 1440 px of content (Settings and Help stay 720) */
+  maxContentWidth: 1440,
+  /** side padding from 1200 px up */
+  pagePadXL: 32,
+  /** Settings, Help, Privacy and other form / reading pages */
+  formMax: 1100,
+  /** space between the end of the page content and the footer */
+  footerGap: 48,
   textMax: 680,
   /** Card grids: CSS auto-fill with this minimum column width. */
   gridMin: 280,

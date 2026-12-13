@@ -22,7 +22,7 @@ import {
 } from '@citypulse/shared';
 import { IconButton, PlayButton, StopCover } from './parts';
 import { fmtTime, useAudioPlayer } from './player';
-import { bestVoice, RATES, sentenceSeconds, useVoices, voiceScore } from './speech';
+import { bestVoice, RATES, sentenceSeconds, topVoices, useVoices } from './speech';
 
 /** Malayalam text: tag the language (screen readers, font choice) and use the Malayalam font stack. */
 const ML_FONT = "'Noto Sans Malayalam', 'Nirmala UI', 'Kartika', 'Manjari', 'Rachana', sans-serif";
@@ -264,8 +264,8 @@ function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) 
   const p = useAudioPlayer();
   const [settings, update] = useSettings();
   const voices = useVoices();
-  const english = voices.filter((v) => voiceScore(v) >= 0).sort((a, b) => voiceScore(b) - voiceScore(a)).slice(0, 6);
-  const auto = bestVoice(voices, null);
+  const short = topVoices(voices);
+  const current = bestVoice(voices, settings.voiceURI);
   return (
     <Popover
       label="Player settings"
@@ -306,8 +306,8 @@ function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) 
         </Txt>
       ) : (
         <View style={{ gap: space[1] }}>
-          {[{ uri: null as string | null, label: auto ? `Automatic (${auto.name})` : 'Automatic' }, ...english.map((v) => ({ uri: v.voiceURI as string | null, label: v.name }))].map((o) => {
-            const on = settings.voiceURI === o.uri;
+          {short.map((v, i) => ({ uri: v.voiceURI, label: v.name.replace(/^Microsoft /, '').replace(/ - English \(.*\)$/, '') + (i === 0 ? ' (recommended)' : '') })).map((o) => {
+            const on = current?.voiceURI === o.uri;
             return (
               <Pressable
                 key={o.uri ?? 'auto'}
@@ -330,7 +330,7 @@ function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) 
       <Txt variant="h4" style={{ marginTop: space[2] }}>
         Speed
       </Txt>
-      <Segmented label="Speed" scroll segmentWidth={64} segments={RATES.map((r) => ({ value: String(r), label: `${r}x` }))} value={String(RATES.find((r) => Math.abs(r - p.rate) < 0.001) ?? '')} onChange={(v) => p.setRate(Number(v))} />
+      <Segmented label="Speed" segments={RATES.map((r) => ({ value: String(r), label: `${r}x` }))} value={String(RATES.find((r) => Math.abs(r - p.rate) < 0.001) ?? '')} onChange={(v) => p.setRate(Number(v))} />
       <Txt variant="h4" style={{ marginTop: space[2] }}>
         Subtitles
       </Txt>

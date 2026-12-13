@@ -203,6 +203,43 @@ Each phase ends with typecheck, web build and existing tests green.
   MACHINE_TRANSLATED text with its status; ml-IN voice if present, else timed subtitles plus
   "Malayalam voice not available on this device". This laptop has no ml-IN voice. Tests:
   test_walk_lang.py (4) and the updated integration test; 126 passed.
+- Visitor polish (13 Dec), all six items Done; tsc + web build pass after each. Decisions:
+  * CrowdPulse: big sentence ("Quiet right now. Good time to go."), one status chip, one
+    look-ahead line from the +1/+2/+3 h forecast ("Busier after 4 PM"; none when no forecast),
+    place photo; then "Every place" as small cards (photo, name, one word, one colour). Chart,
+    thresholds, legend, counts and recent entries moved behind one "Details" button (inline
+    panel). No data: "Usually quieter before 11 AM." + "General tip, not live data." +
+    "See how it works" (runs the demo scenario). The ring gauge is no longer on this screen.
+  * Recent entries: "time · place · Admitted"; empty -> "Run demo scenario" button.
+  * Audio voice: ranking prefers en-IN, then Natural/Online in the name, then Heera; the gear
+    shows the best 3 (first marked recommended). Speeds 0.8/0.9/1/1.1/1.25, default 1x (0.95
+    dropped so the control has five equal segments). Changing voice or speed while playing
+    re-speaks the current sentence with the new setting; it never pauses. Checked in Chrome:
+    still speaking after both changes, settings saved. PageHeader now sits above the content
+    (zIndex) so its popovers are not covered.
+  * Width: content max 1440, side padding 32 from 1200 px. Home shows 4 more places; Explore's
+    off-map cards up to 4 a row (centred); CrowdPulse grid up to 4; Pass booking steps side by
+    side from 1200 px. Settings and Help stay 720.
+  * Footer: one per page (checked: Home, Settings, Help, Audio, landing each have exactly one).
+  * Map: first tap on a pin was lost (Leaflet focused the map, the scroll area moved 27 px, the
+    tap became a drag): the map now takes focus without scrolling. Refreshes no longer pull the
+    map back to the selected pin. The laptop side panel always keeps its space ("Pick a place")
+    so opening a card never hides pins. Phone: the card sits under the map, not over it, and
+    scrolls into view. Fit leaves room for the map buttons. Names in the card wrap fully.
+    Checked by really clicking all 10 pins at 1440 and 390: every card opened, nothing clipped.
+- Layout fixes (13 Dec). Of three pasted prompts, only the last ("fix three layout bugs, nothing
+  else") was done; the drawer shell, accounts/admin, camera report and new audio scripts were not.
+  * Explore 768 px+: no side panel; the map is full width; a tapped pin opens its card over the
+    map, bottom-left, 360 px, close X. Re-tested all 10 pins by real clicks: every card opens,
+    nothing covered or cut. Phone: card under the map (unchanged).
+  * Footer never overlaps content: page content has min-height = window - top bar, sits above the
+    footer (zIndex) and ends with 48 px before it. Pass dropdown checked open: it overlays the
+    page, footer starts at 948 px on a 900 px window.
+  * Settings, Help, Privacy (and other text pages): max 1100 px. Settings list 260 px, panel
+    min-height 480, rows full width with label left and control right.
+  * Footer: 4 columns (Explore, Plan your visit, Help, About), the App/demo text column removed,
+    smaller rows; bottom: "© 2026 CityPulse. All rights reserved." + "Demo project, not an
+    official service". The top-bar "Demo data" chip still explains simulated data.
 - Next: install @expo-google-fonts/noto-sans-malayalam@0.4.2 (waiting for approval), load it next
   to Inter, then add it to the Credits page.
 

@@ -30,7 +30,7 @@ const SECTIONS: { id: SectionId; label: string; icon: typeof Palette }[] = [
 ];
 
 /**
- * Settings: one centred container (max 720). On a laptop a list on the left picks the section;
+ * Settings: one centred container (max 1100). On a laptop a list on the left picks the section;
  * on a phone the sections are stacked. Rows, not cards. Everything is kept on this device only.
  * (Audio voice and speed live in the audio player's gear menu.)
  */
@@ -42,7 +42,7 @@ export default function SettingsRoute() {
       <PageHeader title="Settings" subtitle="Saved on this device only" />
       <Card padded={false}>
         {isLaptop ? (
-          <View style={{ flexDirection: 'row', minHeight: 280 }}>
+          <View style={{ flexDirection: 'row', minHeight: 480 }}>
             <SectionList value={section} onChange={setSection} />
             <View style={{ flex: 1, minWidth: 0 }}>
               <SectionBody id={section} />
@@ -59,7 +59,7 @@ export default function SettingsRoute() {
 function SectionList({ value, onChange }: { value: SectionId; onChange: (s: SectionId) => void }) {
   const { colors } = useTheme();
   return (
-    <View accessibilityRole="tablist" accessibilityLabel="Settings sections" style={{ width: 220, padding: space[2], gap: space[1], borderRightWidth: 1, borderRightColor: colors.border }}>
+    <View accessibilityRole="tablist" accessibilityLabel="Settings sections" style={{ width: 260, padding: space[2], gap: space[1], borderRightWidth: 1, borderRightColor: colors.border }}>
       {SECTIONS.map((s) => {
         const on = s.id === value;
         const Icon = s.icon;
@@ -93,12 +93,14 @@ function SectionList({ value, onChange }: { value: SectionId; onChange: (s: Sect
 /** One settings row: label (and hint) on the left, its control on the right. */
 function Row({ label, hint, children, first }: { label: string; hint?: string; children?: ReactNode; first?: boolean }) {
   const { colors } = useTheme();
+  const { isLaptop } = useBreakpoint();
   return (
     <View
       style={{
         minHeight: 64,
+        width: '100%',
         flexDirection: 'row',
-        flexWrap: 'wrap',
+        flexWrap: isLaptop ? 'nowrap' : 'wrap',
         alignItems: 'center',
         justifyContent: 'space-between',
         gap: space[3],

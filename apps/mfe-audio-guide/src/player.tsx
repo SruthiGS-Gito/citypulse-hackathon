@@ -186,7 +186,6 @@ export function AudioPlayerProvider({ children, photos = [] }: { children: React
     rate: settings.rate,
     setRate: (r) => {
       update({ rate: r });
-      setTimeout(rd.restartLine, 0);
     },
     expanded,
     setExpanded,

@@ -51,7 +51,7 @@ export function homePicks(items: Attraction[], photos: Record<string, Photo>): H
   const more = pickTop(
     pool.filter((a) => a.id !== best?.id && a.id !== skip?.id),
     photos,
-    3,
+    4,
   );
   return { best, skip, more, noData: live.length === 0 };
 }

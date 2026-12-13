@@ -23,7 +23,7 @@ export const DEFAULT_SETTINGS: Settings = {
   appearance: 'dark',
   language: 'en',
   voiceURI: null,
-  rate: 0.95,
+  rate: 1,
   audioLang: 'en',
   sidebarCollapsed: true, // icon rail by default (DESIGN.md)
 };

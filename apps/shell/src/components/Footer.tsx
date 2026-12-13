@@ -15,6 +15,15 @@ const COLUMNS: { title: string; links: [string, Href][] }[] = [
     ],
   },
   {
+    title: 'Plan your visit',
+    links: [
+      ['Passes', '/app/pass'],
+      ['Audio walk', '/app/audio'],
+      ['Crowd levels', '/app/crowdpulse'],
+      ['Directions', '/app/explore'],
+    ],
+  },
+  {
     title: 'Help',
     links: [
       ['Help center', '/help'],
@@ -74,19 +83,19 @@ export function SiteFooter() {
           maxWidth: layout.maxContentWidth,
           alignSelf: 'center',
           paddingHorizontal: isLaptop ? space[6] : space[4],
-          paddingVertical: space[6],
+          paddingVertical: space[5],
           flexDirection: 'row',
           flexWrap: 'wrap',
           rowGap: space[6],
         }}
       >
         {COLUMNS.map((c) => (
-          <View key={c.title} style={{ width: isLaptop ? '25%' : '50%', gap: space[1], paddingRight: space[4] }}>
+          <View key={c.title} style={{ width: isLaptop ? '25%' : '50%', gap: 0, paddingRight: space[4] }}>
             <Txt variant="bodyStrong" accessibilityRole="header">
               {c.title}
             </Txt>
             {c.links.map(([label, href]) => (
-              <Pressable key={label} accessibilityRole="link" onPress={() => router.navigate(href)} style={{ minHeight: touch.min - 8, justifyContent: 'center', alignSelf: 'flex-start' }}>
+              <Pressable key={label} accessibilityRole="link" onPress={() => router.navigate(href)} style={{ minHeight: 32, justifyContent: 'center', alignSelf: 'flex-start' }}>
                 <Txt variant="small" tone="muted">
                   {label}
                 </Txt>
@@ -94,19 +103,14 @@ export function SiteFooter() {
             ))}
           </View>
         ))}
-        <View style={{ width: isLaptop ? '25%' : '100%', gap: space[1] }}>
-          <Txt variant="bodyStrong" accessibilityRole="header">
-            App
-          </Txt>
-          <Txt variant="small" tone="muted">
-            Demo data: crowd levels in this demo come from simulated gate scans.
-          </Txt>
-        </View>
       </View>
 
-      <View style={{ minHeight: layout.footerHeight, alignItems: 'center', justifyContent: 'center', paddingHorizontal: space[4], borderTopWidth: 1, borderTopColor: colors.border }}>
-        <Txt variant="small" tone="subtle" style={{ textAlign: 'center' }}>
-          {brand.appName} · demo, not an official service
+      <View style={{ minHeight: layout.footerHeight, alignItems: 'center', justifyContent: 'center', gap: 2, paddingVertical: space[3], paddingHorizontal: space[4], borderTopWidth: 1, borderTopColor: colors.border }}>
+        <Txt variant="small" tone="muted" style={{ textAlign: 'center' }}>
+          © 2026 {brand.appName}. All rights reserved.
+        </Txt>
+        <Txt variant="caption" tone="subtle" style={{ textAlign: 'center' }}>
+          Demo project, not an official service
         </Txt>
       </View>
     </View>

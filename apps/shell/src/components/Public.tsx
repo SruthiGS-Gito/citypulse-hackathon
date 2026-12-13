@@ -1,7 +1,7 @@
 import { useRouter, type Href } from 'expo-router';
 import { CircleHelp, Sparkles } from 'lucide-react-native';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, View } from 'react-native';
+import { Pressable, ScrollView, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { Button, IconButton, layout, PageHeader, space, touch, Txt, useBreakpoint, useTheme } from '@citypulse/shared';
 import { Logo, ThemeToggle } from './AppShell';
@@ -86,6 +86,7 @@ function PublicHeader() {
 export function PublicPage({ children, wide = false }: { children: ReactNode; wide?: boolean }) {
   const { colors } = useTheme();
   const { isLaptop } = useBreakpoint();
+  const { height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   return (
     <View style={{ flex: 1, backgroundColor: colors.background, paddingTop: insets.top }}>
@@ -94,7 +95,7 @@ export function PublicPage({ children, wide = false }: { children: ReactNode; wi
         <View
           role="main"
           {...({ dataSet: { selectable: 'true' } } as object)}
-          style={{ flexGrow: 1, width: '100%', maxWidth: wide ? layout.maxContentWidth : layout.textMax + space[8], alignSelf: 'center', paddingHorizontal: isLaptop ? space[6] : space[4], paddingTop: isLaptop ? space[6] : space[4], paddingBottom: space[12], gap: space[6] }}
+          style={{ width: '100%', maxWidth: wide ? layout.maxContentWidth : layout.formMax, minHeight: Math.max(0, height - layout.barHeight), marginBottom: layout.footerGap, zIndex: 1, alignSelf: 'center', paddingHorizontal: isLaptop ? space[6] : space[4], paddingTop: isLaptop ? space[6] : space[4], paddingBottom: space[8], gap: space[6] }}
         >
           {children}
         </View>

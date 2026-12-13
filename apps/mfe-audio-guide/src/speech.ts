@@ -13,7 +13,7 @@ import { Platform } from 'react-native';
 
 export const WORDS_PER_SEC = 2.5;
 export const SENTENCE_GAP_MS = 280;
-export const RATES = [0.8, 0.9, 0.95, 1, 1.1, 1.25] as const;
+export const RATES = [0.8, 0.9, 1, 1.1, 1.25] as const;
 
 /** Split a script into sentences, keeping the punctuation. */
 export function sentences(script: string): string[] {
@@ -37,14 +37,25 @@ export interface VoiceLike {
   localService?: boolean;
 }
 
-const QUALITY = /natural|neural|online|google/i;
+const NATURAL = /natural|neural|online/i;
 const LANG_RANK: Record<string, number> = { 'en-in': 3, 'en-gb': 2, 'en-us': 1 };
 
-/** Higher is better; English voices only (others score -1). */
+/**
+ * Higher is better; English voices only (others score -1). Indian English first; within that a
+ * voice named Natural / Online, then Microsoft Heera, then the rest. Google voices (network) next.
+ */
 export function voiceScore(v: VoiceLike): number {
   const lang = v.lang.replace('_', '-').toLowerCase();
   if (!lang.startsWith('en')) return -1;
-  return (QUALITY.test(v.name) ? 10 : 0) + (LANG_RANK[lang] ?? 0);
+  return (lang === 'en-in' ? 50 : 0) + (NATURAL.test(v.name) ? 20 : 0) + (/heera/i.test(v.name) ? 10 : 0) + (/google/i.test(v.name) ? 5 : 0) + (LANG_RANK[lang] ?? 0);
+}
+
+/** The short voice list in the player: the best three English voices, best first. */
+export function topVoices<V extends VoiceLike>(voices: V[], n = 3): V[] {
+  return voices
+    .filter((v) => voiceScore(v) >= 0)
+    .sort((a, b) => voiceScore(b) - voiceScore(a))
+    .slice(0, n);
 }
 
 export function bestVoice<V extends VoiceLike>(voices: V[], preferredURI: string | null): V | null {
@@ -193,9 +204,30 @@ export function useReadAloud(lines: string[], key: string, onDone: () => boolean
       }
     }
   };
-  /** a new rate or voice: restart the current sentence so it applies at once */
+  /**
+   * A new voice or speed applies at once without pausing: cancel and say the current sentence
+   * again with the new settings (progress is kept). If paused, the next Play starts fresh.
+   */
+  const lineRef = useRef(line);
+  lineRef.current = line;
+  const voiceId = voice?.voiceURI ?? '';
+  const first = useRef(true);
+  useEffect(() => {
+    if (first.current) {
+      first.current = false;
+      return;
+    }
+    if (!s) return;
+    if (playingRef.current) speakFrom(lineRef.current);
+    else if (paused.current) {
+      paused.current = false;
+      gen.current++;
+      s.cancel();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceId, opts.rate]);
   const restartLine = () => {
-    if (s && playingRef.current) speakFrom(line);
+    if (s && playingRef.current) speakFrom(lineRef.current);
   };
   /** start playing (used when another screen queues a stop) */
   const start = () => {

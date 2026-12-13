@@ -1,5 +1,6 @@
-import { ChevronRight, Headphones, MapPinOff, Search, Ticket, X } from 'lucide-react-native';
-import { useState } from 'react';
+import { ChevronRight, Headphones, MapPin, MapPinOff, Search, Ticket, X } from 'lucide-react-native';
+import type React from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';
 import {
   ago,
@@ -170,13 +171,15 @@ export function ExploreScreen({
                       </View>
                     </View>
                   )}
-                  {!isLaptop && card}
+                  {isLaptop && card}
                 </>
               }
             />
           </View>
-          {isLaptop && card}
         </View>
+
+        {/* phone: the card sits under the map (not over it), so every pin stays tappable */}
+        {!isLaptop && card}
 
         {offMap.length > 0 && (
           <View style={{ gap: space[3], alignItems: 'center' }}>
@@ -189,8 +192,9 @@ export function ExploreScreen({
                 Their location isn&apos;t verified yet, so we don&apos;t guess a pin.
               </Txt>
             </View>
-            <View style={{ width: '100%', maxWidth: 640 }}>
-              <Grid min={260}>
+            {/* as wide as its cards (up to 4 a row), centred under the heading */}
+            <View style={{ width: '100%', maxWidth: Math.min(4, offMap.length) * 304 - 24 }}>
+              <Grid min={280}>
                 {offMap.map((a) => (
                   <PlaceCard key={a.id} a={a} photo={photoById[a.id]} onOpen={onOpenDetails} centered action={<DirectionsButton name={a.name} />} />
                 ))}
@@ -276,11 +280,19 @@ function SelectedPlace({
   const level = levelOf(a);
   useSheet(sheet); // the shell hides its floating ticket button while this sheet is open
   const walk = a.dayTrip ? 'Day trip' : `${walkLabel(walkMinutes(COMPOUND, a.location))}`;
+  // 768 px+: overlay on the map, bottom-left, max 360 px; it scrolls inside if the map is short
   const box = sheet
-    ? { position: 'absolute' as const, left: space[2], right: space[2], bottom: space[2], maxWidth: 420, alignSelf: 'center' as const, ...elevation[3] }
-    : { width: 360, alignSelf: 'flex-start' as const };
+    ? { width: '100%' as const }
+    : { position: 'absolute' as const, left: space[3], bottom: space[3], width: 360, maxWidth: '90%' as const, maxHeight: '94%' as const, overflowY: 'auto' as const, ...elevation[3] };
+  // phone: bring the card into view under the map when a pin is tapped
+  const ref = useRef<React.ComponentRef<typeof View>>(null);
+  useEffect(() => {
+    if (!sheet) return;
+    (ref.current as unknown as HTMLElement | null)?.scrollIntoView?.({ block: 'nearest', behavior: 'smooth' });
+  }, [sheet, a.id]);
   return (
     <View
+      ref={ref}
       accessibilityLabel={`${a.name}: selected place`}
       {...({ dataSet: { popover: 'true' } } as object)}
       style={{ ...box, borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface, overflow: 'hidden' }}
@@ -294,7 +306,7 @@ function SelectedPlace({
             </View>
           )}
           <View style={{ flex: 1, gap: space[1] }}>
-            <Txt variant="h3" numberOfLines={2}>
+            <Txt variant="h3">
               {a.name}
             </Txt>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], flexWrap: 'wrap' }}>

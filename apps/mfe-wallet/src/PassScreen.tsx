@@ -42,7 +42,8 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
   const attractions = useRequest((s) => api.attractions(s), []);
   const passes = usePolling((s) => api.myPasses(s), 5000, []);
   const [selected, setSelected] = useState<string | null>(null);
-  const split = useBreakpoint().isLaptop; // 768 px and up: two columns
+  const { isLaptop: split, width } = useBreakpoint(); // 768 px and up: two columns
+  const xl = width >= 1200; // 1200 px and up: use the width (booking steps side by side)
 
   const names = new Map(attractions.status === 'success' ? attractions.data.map((a) => [a.id, a.name]) : []);
   const myPasses: Pass[] = passes.status === 'success' ? passes.data : [];
@@ -52,6 +53,7 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
 
   const booking = (
     <BookingSteps
+      row={xl && !current}
       initialAttractionId={initialAttractionId}
       attractions={attractions}
       onBooked={(id) => {
@@ -62,7 +64,7 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
   );
 
   return (
-    <View style={{ gap: space[6], width: '100%', maxWidth: split && current ? 960 : 560, alignSelf: 'center' }}>
+    <View style={{ gap: space[6], width: '100%', maxWidth: xl ? 1200 : split && current ? 960 : 560, alignSelf: 'center' }}>
       <PageHeader
         title="Pass"
         subtitle="Timed entry with a QR code"
@@ -151,7 +153,7 @@ function PassRow({ pass, name, onPress }: { pass: Pass; name: string; onPress: (
 function Step({ n, title, id, children, top }: { n: number; title: string; id: string; children: ReactNode; top?: boolean }) {
   const { colors } = useTheme();
   return (
-    <View style={{ gap: space[3], position: 'relative', zIndex: top ? 30 : 0 }}>
+    <View style={{ flex: 1, minWidth: 0, gap: space[3], position: 'relative', zIndex: top ? 30 : 0 }}>
       <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
         <View aria-hidden style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted }}>
           <Txt variant="bodyStrong">
@@ -168,10 +170,13 @@ function Step({ n, title, id, children, top }: { n: number; title: string; id: s
 }
 
 function BookingSteps({
+  row = false,
   initialAttractionId,
   attractions,
   onBooked,
 }: {
+  /** wide screens: the three steps side by side */
+  row?: boolean;
   initialAttractionId?: string;
   attractions: RequestState<Attraction[]>;
   onBooked: (passId: string) => void;
@@ -199,7 +204,7 @@ function BookingSteps({
   };
 
   return (
-    <View style={{ gap: space[6], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+    <View style={{ flexDirection: row ? 'row' : 'column', alignItems: row ? 'flex-start' : 'stretch', gap: space[6], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
       <Step n={1} title="Place" id="book-place" top>
         {attractions.status === 'loading' && <LoadingSkeleton blocks={[44, 44]} />}
         {attractions.status === 'error' && <Txt tone="danger">Can&apos;t load places.</Txt>}

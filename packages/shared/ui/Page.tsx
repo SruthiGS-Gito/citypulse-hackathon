@@ -1,5 +1,5 @@
 import { createContext, useContext, type ReactNode } from 'react';
-import { Platform, ScrollView, View, type ViewStyle } from 'react-native';
+import { Platform, ScrollView, useWindowDimensions, View, type ViewStyle } from 'react-native';
 import { useBreakpoint } from '../useBreakpoint';
 import { layout, space } from '../tokens/layout';
 import { Txt } from './Txt';
@@ -9,8 +9,8 @@ const FooterContext = createContext<ReactNode>(null);
 export const PageFooterProvider = FooterContext.Provider;
 
 /**
- * The ONE scroll area of a screen (DESIGN.md). Content sits in a centred container (max 1200 px,
- * or 720 for `narrow` forms and settings). The shell's footer is placed after the content, at the
+ * The ONE scroll area of a screen (DESIGN.md). Content sits in a centred container (max 1440 px,
+ * or 1100 for `narrow` forms, settings and reading pages). The shell's footer is placed after the content, at the
  * bottom of the scroll. The sidebar and top bar never scroll.
  */
 export function Page({
@@ -28,7 +28,8 @@ export function Page({
   clearance?: number;
 }) {
   const footer = useContext(FooterContext);
-  const { isLaptop } = useBreakpoint();
+  const { isLaptop, width } = useBreakpoint();
+  const { height } = useWindowDimensions();
   return (
     <ScrollView
       style={{ flex: 1 }}
@@ -39,9 +40,14 @@ export function Page({
       <View
         style={{
           width: '100%',
-          maxWidth: narrow ? 720 : layout.maxContentWidth,
+          maxWidth: narrow ? layout.formMax : layout.maxContentWidth,
+          // short pages still push the footer below the fold; content paints above the footer, so
+          // dropdowns that open near the end overlay it instead of being cut off
+          minHeight: Math.max(0, height - layout.barHeight),
+          marginBottom: layout.footerGap,
+          zIndex: 1,
           alignSelf: 'center',
-          paddingHorizontal: isLaptop ? space[6] : space[4],
+          paddingHorizontal: width >= 1200 ? layout.pagePadXL : isLaptop ? space[6] : space[4],
           paddingTop: isLaptop ? space[6] : space[4],
           paddingBottom: space[8] + clearance,
           gap,
@@ -49,7 +55,6 @@ export function Page({
       >
         {children}
       </View>
-      <View style={{ flex: 1 }} />
       {footer}
     </ScrollView>
   );
@@ -86,7 +91,8 @@ export function TextBlock({ children, gap = space[3] }: { children: ReactNode; g
  */
 export function PageHeader({ title, subtitle, eyebrow, action }: { title: string; subtitle?: string; eyebrow?: string; action?: ReactNode }) {
   return (
-    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: space[4] }}>
+    // zIndex: the header's action may open a popover; keep it above the content that follows
+    <View style={{ flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', flexWrap: 'wrap', gap: space[4], zIndex: 20 }}>
       <View style={{ flex: 1, minWidth: 220, gap: space[1] }}>
         {eyebrow ? (
           <Txt variant="eyebrow" tone="muted">

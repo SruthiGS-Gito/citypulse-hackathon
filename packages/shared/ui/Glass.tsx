@@ -1,5 +1,4 @@
-import { Platform, View, type ViewProps, type ViewStyle } from 'react-native';
-import { useTheme } from '../theme';
+import { Platform, type ViewProps, type ViewStyle } from 'react-native';
 import { Card } from './Card';
 
 /** Web only: frosted blur behind glass panels (ignored on native). */
