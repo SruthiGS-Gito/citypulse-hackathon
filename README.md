@@ -19,6 +19,16 @@ CityPulse is a city-pass app for Thiruvananthapuram (Hackathon Brief #08). Visit
 | 9 | Scaling strategy | slide 34 of `docs/slides/deck.pdf` |
 | 10 | Legacy Java/SOAP reconciliation | slide 35 of `docs/slides/deck.pdf` |
 
+## Screenshots:
+
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/a800e37c-d426-4635-a418-88c9f0508674" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/0181755c-8c1d-4846-a10a-88dbc3370875" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/6bd2183f-7f47-42a9-b4c4-1012fdaa8c4b" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/3fd869a0-18e5-4adf-80ad-7e8c3451d89b" />
+<img width="1920" height="1080" alt="image" src="https://github.com/user-attachments/assets/0d04367c-8c1f-481e-886b-0bc22cb0da4e" />
+
+
+
 ## Start it (four terminals, from the repo root)
 
 ```bash
