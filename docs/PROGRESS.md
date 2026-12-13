@@ -247,3 +247,7 @@ Each phase ends with typecheck, web build and existing tests green.
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report
   crowd with live data (all screenshots so far were without the BFF).
 - Ask the user before committing (freeze until 9 AM).
+
+## 2026-12-13: item 7 stopped
+- Sign-in, auth and admin console stopped at the user's request; every file added or changed for it was removed or restored. App is as after item 6.
+- README rewritten (short, judge-facing); slides copied to docs/slides/deck.pdf (scaling = slide 34, legacy SOAP = slide 35).

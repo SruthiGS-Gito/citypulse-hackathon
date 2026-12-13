@@ -154,13 +154,12 @@ export function PlaceGallery({
           ))}
         </View>
       )}
-      {credit && <PhotoCredit photo={p} small={!thumbnails} />}
       {full && <PhotoViewer photos={photos} start={idx} name={name} onClose={(at) => { setI(at); setFull(false); }} />}
     </View>
   );
 }
 
-/** Fullscreen: the whole photo (not cropped), arrows, swipe, keyboard ←/→/Esc, credit always visible. */
+/** Fullscreen: the whole photo (not cropped), arrows, swipe, keyboard ←/→/Esc. Credits are on the Credits page. */
 export function PhotoViewer({ photos, start, name, onClose }: { photos: Photo[]; start: number; name: string; onClose: (index: number) => void }) {
   const [i, setI] = useState(start);
   const n = photos.length;
@@ -212,7 +211,6 @@ export function PhotoViewer({ photos, start, name, onClose }: { photos: Photo[];
           <Txt variant="small" color={palette.slate[300]} style={{ textAlign: 'center' }}>
             {p.alt}
           </Txt>
-          <PhotoCredit photo={p} onDark />
         </View>
       </View>
     </Modal>
@@ -221,15 +219,15 @@ export function PhotoViewer({ photos, start, name, onClose }: { photos: Photo[];
 
 /**
  * A card image (DESIGN.md): fixed ratio (4:3 cards, 16:9 heroes), cover fit, lazy, alt text, a
- * muted placeholder while it loads, and a small "Photo: Author, licence" caption in the corner.
- * The full, linked credit list is on the About page. No photo: a labelled illustration, no caption.
+ * muted placeholder while it loads. Photographer credits are not shown on images: the full,
+ * linked list is on the Credits page (footer and profile menu). No photo: a labelled illustration, no caption.
  */
 export function PhotoFrame({
   photo,
   category,
   name,
   ratio = 'photo',
-  caption = true,
+  caption = false,
   rounded = 0,
   fill = false,
 }: {

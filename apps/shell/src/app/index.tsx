@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { Activity, ArrowRight, CircleHelp, Moon, Pause, Play, Sun } from 'lucide-react-native';
 import { useEffect, useMemo, useState } from 'react';
-import { Linking, Platform, Pressable, View } from 'react-native';
+import { Platform, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import { CoverPhoto, IconButton, radius, space, touch, Txt, useBreakpoint, useTheme, type Photo } from '@citypulse/shared';
@@ -67,7 +67,6 @@ export default function Landing() {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [index]);
 
-  const current = list[index];
   const hoverProps = Platform.OS === 'web' ? ({ onMouseEnter: () => setHovered(true), onMouseLeave: () => setHovered(false) } as object) : {};
   const headlineSize = isLaptop ? 40 : 28;
 
@@ -192,18 +191,6 @@ export default function Landing() {
             </Pressable>
           ))}
         </View>
-        {current && (
-          <Pressable
-            accessibilityRole="link"
-            accessibilityLabel={`Photo: ${current.author}, ${current.licence}, Wikimedia Commons. Opens the file page.`}
-            onPress={() => Linking.openURL(current.pageUrl)}
-            style={{ minHeight: touch.min, justifyContent: 'center', maxWidth: 420 }}
-          >
-            <Txt variant="small" color={SOFT} numberOfLines={1} accessibilityLiveRegion="polite">
-              Photo: {current.author}, {current.licence}
-            </Txt>
-          </Pressable>
-        )}
       </View>
 
       {/* Slim footer */}

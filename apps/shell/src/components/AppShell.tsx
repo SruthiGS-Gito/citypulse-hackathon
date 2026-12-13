@@ -1,16 +1,13 @@
-import { usePathname, useRouter } from 'expo-router';
+import { usePathname, useRouter, type Href } from 'expo-router';
 import {
   Activity,
-  ChevronLeft,
-  ChevronRight,
   CircleHelp,
-  Cpu,
+  Menu as MenuIcon,
   Globe,
   Info,
   Moon,
   Play,
   RotateCcw,
-  ScanLine,
   Search,
   Settings as SettingsIcon,
   Shield,
@@ -19,7 +16,8 @@ import {
   UserRound,
   X,
 } from 'lucide-react-native';
-import { useEffect, useState, type ReactNode } from 'react';
+import type React from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import { Platform, Pressable, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import {
@@ -44,14 +42,13 @@ import {
   useBreakpoint,
   usePolling,
   useRequest,
-  useSettings,
   useSheetOpen,
   useSimulatedSourcesActive,
   useTheme,
 } from '@citypulse/shared';
 import { useDemoAutoseed } from '../useDemoAutoseed';
 import { useNextPass } from '../useNextPass';
-import { isActive, SIDEBAR, TABS, type NavItem } from '../nav';
+import { isActive, SIDEBAR, TABS } from '../nav';
 import { Menu } from './Menu';
 import { SiteFooter } from './Footer';
 import { MiniPlayerDock } from './MiniPlayerDock';
@@ -59,7 +56,8 @@ import { MiniPlayerDock } from './MiniPlayerDock';
 const GATE_KEY = process.env.EXPO_PUBLIC_DEMO_GATE_KEY ?? '';
 
 /**
- * The app frame (DESIGN.md). Laptop: icon rail (72 px, expands to 240) + top bar + one scroll area.
+ * The app frame (DESIGN.md). Laptop and tablet: top bar with a menu button that opens a slide-over
+ * drawer; content and footer use the full width. One scroll area.
  * Phone: top bar + one scroll area + bottom tabs. The footer sits at the end of every page's
  * scroll (via PageFooterProvider); the next-stop button floats above the mini player.
  */
@@ -67,9 +65,10 @@ export function AppShell({ children }: { children: ReactNode }) {
   const { colors } = useTheme();
   const { isLaptop } = useBreakpoint();
   const insets = useSafeAreaInsets();
-  const [settings, update] = useSettings();
-  const collapsed = settings.sidebarCollapsed;
+  const [drawer, setDrawer] = useState(false);
   const pathname = usePathname();
+  // a route change closes the drawer
+  useEffect(() => setDrawer(false), [pathname]);
   useDemoAutoseed();
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
@@ -90,13 +89,11 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   if (isLaptop) {
     return (
-      <View style={{ flex: 1, flexDirection: 'row', backgroundColor: colors.background, overflow: 'hidden' }}>
-        <Sidebar collapsed={collapsed} onToggle={() => update({ sidebarCollapsed: !collapsed })} />
-        <View style={{ flex: 1, minWidth: 0 }}>
-          <TopBar onToast={setToast} />
-          {main}
-          <MiniPlayerDock />
-        </View>
+      <View style={{ flex: 1, backgroundColor: colors.background, overflow: 'hidden' }}>
+        <TopBar onToast={setToast} onMenu={() => setDrawer(true)} menuOpen={drawer} />
+        {main}
+        <MiniPlayerDock />
+        <Drawer open={drawer} onClose={() => setDrawer(false)} />
       </View>
     );
   }
@@ -151,7 +148,7 @@ function PlaceSearch({ onDone, autoFocus }: { onDone?: () => void; autoFocus?: b
     router.navigate({ pathname: '/app/attraction/[id]', params: { id } });
   };
   return (
-    <View style={{ position: 'relative', zIndex: 30, flex: 1, minWidth: 0, maxWidth: 480 }}>
+    <View style={{ position: 'relative', zIndex: 30, flex: 1, minWidth: 0 }}>
       <View
         style={{
           height: touch.min,
@@ -283,9 +280,7 @@ function ProfileMenu({ onToast }: { onToast: (t: string) => void }) {
         { label: 'Help center', icon: ic(CircleHelp), onPress: () => router.navigate('/help') },
         { label: 'Privacy', icon: ic(Shield), onPress: () => router.navigate('/privacy') },
         { label: 'Credits', icon: ic(Info), onPress: () => router.navigate('/credits') },
-        { section: 'Demo tools', label: 'Staff scanner', icon: ic(ScanLine, true), onPress: () => router.navigate('/app/scanner') },
-        { label: 'System Intelligence', icon: ic(Cpu, true), onPress: () => router.navigate('/app/system') },
-        { label: 'Run demo scenario', hint: 'Simulated scans', icon: ic(Play, true), onPress: () => void demoCall('scenario') },
+        { section: 'Demo tools', label: 'Run demo scenario', hint: 'Simulated scans', icon: ic(Play, true), onPress: () => void demoCall('scenario') },
         { label: 'Reset demo', icon: ic(RotateCcw, true), onPress: () => void demoCall('reset') },
       ]}
     />
@@ -337,7 +332,7 @@ function DemoDataChip({ compact = false }: { compact?: boolean }) {
   );
 }
 
-function TopBar({ phone = false, onToast }: { phone?: boolean; onToast: (t: string) => void }) {
+function TopBar({ phone = false, onToast, onMenu, menuOpen = false }: { phone?: boolean; onToast: (t: string) => void; onMenu?: () => void; menuOpen?: boolean }) {
   const { colors } = useTheme();
   const { width } = useBreakpoint();
   const router = useRouter();
@@ -380,9 +375,18 @@ function TopBar({ phone = false, onToast }: { phone?: boolean; onToast: (t: stri
     );
   }
   return (
-    <View role="banner" style={bar}>
+    <View role="banner" style={{ ...bar, paddingHorizontal: space[4] }}>
+      <View nativeID="drawer-button">
+        <IconButton label="Open menu" onPress={() => onMenu?.()} expanded={menuOpen}>
+          <MenuIcon size={22} color={colors.text} aria-hidden />
+        </IconButton>
+      </View>
+      <Pressable accessibilityRole="link" accessibilityLabel="CityPulse home page" onPress={() => router.navigate('/')} style={{ height: touch.min, justifyContent: 'center', marginRight: space[4] }} {...({ dataSet: { nounderline: 'true' } } as object)}>
+        <Logo compact />
+      </Pressable>
+      {/* the search fills the bar up to the Demo data chip */}
       <PlaceSearch />
-      <View style={{ flex: 1 }} />
+      <View style={{ width: space[2] }} />
       <DemoDataChip />
       <LanguageMenu />
       <ThemeToggle />
@@ -391,70 +395,143 @@ function TopBar({ phone = false, onToast }: { phone?: boolean; onToast: (t: stri
   );
 }
 
-function SidebarItem({ item, collapsed }: { item: NavItem; collapsed: boolean }) {
+const DRAWER_LINKS: { label: string; href: Href; icon: typeof Info }[] = [
+  { label: 'Help center', href: '/help', icon: CircleHelp },
+  { label: 'Settings', href: '/app/settings', icon: SettingsIcon },
+  { label: 'Privacy', href: '/privacy', icon: Shield },
+  { label: 'Credits', href: '/credits', icon: Info },
+];
+
+function DrawerItem({ label, href, icon: Icon, onClose }: { label: string; href: Href; icon: typeof Info; onClose: () => void }) {
   const { colors } = useTheme();
   const router = useRouter();
-  const active = isActive(usePathname(), item.href);
-  const Icon = item.icon;
+  const active = isActive(usePathname(), String(href));
   return (
-    <Tooltip text={item.label} side="right" show={collapsed}>
-      <Pressable
-        accessibilityRole="link"
-        accessibilityLabel={item.label}
-        accessibilityState={{ selected: active }}
-        aria-current={active ? 'page' : undefined}
-        onPress={() => router.navigate(item.href)}
-        {...({ dataSet: { nounderline: 'true' } } as object)}
-        style={(state) => ({
-          width: collapsed ? layout.rail.collapsed - space[3] * 2 : layout.rail.expanded - space[3] * 2,
-          height: touch.comfortable,
-          paddingHorizontal: 14,
-          borderRadius: radius.control,
-          flexDirection: 'row',
-          alignItems: 'center',
-          gap: space[3],
-          overflow: 'hidden',
-          backgroundColor: active ? colors.accentSoft : (state as { hovered?: boolean }).hovered ? colors.surfaceMuted : 'transparent',
-        })}
-      >
-        <Icon size={20} color={active ? colors.accent : colors.textMuted} aria-hidden />
-        {!collapsed && (
-          <Txt variant="bodyStrong" numberOfLines={1} color={active ? colors.text : colors.textMuted}>
-            {item.label}
-          </Txt>
-        )}
-      </Pressable>
-    </Tooltip>
+    <Pressable
+      accessibilityRole="link"
+      accessibilityState={{ selected: active }}
+      aria-current={active ? 'page' : undefined}
+      onPress={() => {
+        onClose();
+        router.navigate(href);
+      }}
+      {...({ dataSet: { nounderline: 'true', draweritem: 'true' } } as object)}
+      style={(st) => ({
+        height: touch.comfortable,
+        paddingHorizontal: space[3],
+        borderRadius: radius.control,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        backgroundColor: active ? colors.accentSoft : (st as { hovered?: boolean }).hovered ? colors.surfaceMuted : 'transparent',
+      })}
+    >
+      <Icon size={20} color={active ? colors.accent : colors.textMuted} aria-hidden />
+      <Txt variant="bodyStrong" numberOfLines={1} color={active ? colors.text : colors.textMuted}>
+        {label}
+      </Txt>
+    </Pressable>
   );
 }
 
-/** Icon rail (72 px) that expands to 240 px with labels. Never scrolls: five items always fit. */
-function Sidebar({ collapsed, onToggle }: { collapsed: boolean; onToggle: () => void }) {
+/**
+ * Slide-over drawer (laptop and tablet). Dim backdrop; Esc, backdrop click and the X close it;
+ * focus moves into it, stays inside while open (Tab wraps), and returns to the menu button.
+ */
+function Drawer({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { colors } = useTheme();
-  const router = useRouter();
-  const width = collapsed ? layout.rail.collapsed : layout.rail.expanded;
+  const panel = useRef<React.ComponentRef<typeof View>>(null);
+  const [mounted, setMounted] = useState(open);
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    if (open) {
+      setMounted(true);
+      const r = requestAnimationFrame(() => setShown(true));
+      return () => cancelAnimationFrame(r);
+    }
+    setShown(false);
+    const t = setTimeout(() => setMounted(false), 200);
+    return () => clearTimeout(t);
+  }, [open]);
+  useEffect(() => {
+    if (!open || Platform.OS !== 'web') return;
+    const focusables = () => {
+      const el = panel.current as unknown as HTMLElement | null;
+      return el ? [...el.querySelectorAll<HTMLElement>('a,button,[role=button],[role=link],[tabindex]:not([tabindex="-1"])')].filter((x) => x.offsetParent !== null) : [];
+    };
+    const t = setTimeout(() => focusables()[0]?.focus(), 80);
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        e.preventDefault();
+        onClose();
+      } else if (e.key === 'Tab') {
+        const f = focusables();
+        if (!f.length) return;
+        const i = f.indexOf(document.activeElement as HTMLElement);
+        if (e.shiftKey && (i <= 0)) {
+          e.preventDefault();
+          f[f.length - 1].focus();
+        } else if (!e.shiftKey && (i === -1 || i === f.length - 1)) {
+          e.preventDefault();
+          f[0].focus();
+        }
+      }
+    };
+    document.addEventListener('keydown', onKey, true);
+    return () => {
+      clearTimeout(t);
+      document.removeEventListener('keydown', onKey, true);
+      document.querySelector<HTMLElement>('#drawer-button [role=button], #drawer-button button')?.focus();
+    };
+  }, [open, onClose, mounted]);
+  if (!mounted) return null;
+  const motion = Platform.OS === 'web' ? ({ transitionProperty: 'transform, opacity', transitionDuration: '200ms', transitionTimingFunction: 'ease' } as object) : {};
   return (
-    <View
-      role="navigation"
-      accessibilityLabel="Primary navigation"
-      {...({ dataSet: { sidebar: 'true' } } as object)}
-      style={{ width, height: '100%', borderRightWidth: 1, borderRightColor: colors.border, backgroundColor: colors.surface, zIndex: 25 }}
-    >
-      <View style={{ height: layout.barHeight, flexDirection: 'row', alignItems: 'center', paddingHorizontal: space[3] + 10, borderBottomWidth: 1, borderBottomColor: colors.border, overflow: 'hidden' }}>
-        <Pressable accessibilityRole="link" accessibilityLabel="CityPulse home page" onPress={() => router.navigate('/')} style={{ height: touch.min, justifyContent: 'center' }} {...({ dataSet: { nounderline: 'true' } } as object)}>
-          <Logo iconOnly={collapsed} />
-        </Pressable>
-      </View>
-      <View style={{ padding: space[3], gap: space[1] }}>
-        {SIDEBAR.map((n) => (
-          <SidebarItem key={n.href} item={n} collapsed={collapsed} />
-        ))}
-      </View>
-      <View style={{ flex: 1 }} />
-      <View style={{ padding: space[3], alignItems: collapsed ? 'center' : 'flex-end' }}>
-        <IconButton label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} onPress={onToggle} expanded={!collapsed} tooltipSide="right" bordered>
-          {collapsed ? <ChevronRight size={20} color={colors.textMuted} aria-hidden /> : <ChevronLeft size={20} color={colors.textMuted} aria-hidden />}
-        </IconButton>
+    <View style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, zIndex: 100 }}>
+      <Pressable
+        accessibilityLabel="Close menu"
+        onPress={onClose}
+        {...({ tabIndex: -1 } as object)}
+        style={{ position: 'absolute', left: 0, top: 0, right: 0, bottom: 0, backgroundColor: 'rgba(2, 6, 23, 0.55)', opacity: shown ? 1 : 0, cursor: 'default', ...motion } as object}
+      />
+      <View
+        ref={panel}
+        role="dialog"
+        aria-modal
+        accessibilityLabel="Menu"
+        {...({ dataSet: { drawer: 'true' } } as object)}
+        style={{
+          position: 'absolute',
+          left: 0,
+          top: 0,
+          bottom: 0,
+          width: 300,
+          maxWidth: '86%',
+          backgroundColor: colors.surface,
+          borderRightWidth: 1,
+          borderRightColor: colors.border,
+          transform: [{ translateX: shown ? 0 : -320 }],
+          ...elevation[3],
+          ...motion,
+        }}
+      >
+        <View style={{ height: layout.barHeight, flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: space[4], borderBottomWidth: 1, borderBottomColor: colors.border }}>
+          <Logo compact />
+          <IconButton label="Close menu" onPress={onClose}>
+            <X size={20} color={colors.text} aria-hidden />
+          </IconButton>
+        </View>
+        <View role="navigation" accessibilityLabel="Primary navigation" style={{ padding: space[3], gap: space[1] }}>
+          {SIDEBAR.map((n) => (
+            <DrawerItem key={n.href} label={n.label} href={n.href} icon={n.icon} onClose={onClose} />
+          ))}
+        </View>
+        <View style={{ height: 1, marginHorizontal: space[4], backgroundColor: colors.border }} />
+        <View style={{ padding: space[3], gap: space[1] }}>
+          {DRAWER_LINKS.map((n) => (
+            <DrawerItem key={String(n.href)} {...n} onClose={onClose} />
+          ))}
+        </View>
       </View>
     </View>
   );

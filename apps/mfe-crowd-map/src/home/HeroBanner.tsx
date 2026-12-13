@@ -87,11 +87,6 @@ export function HeroBanner({
         <SearchBox query={query} onQuery={onQuery} />
       </View>
 
-      {photo && (
-        <Txt variant="caption" color={palette.slate[300]} style={{ position: 'absolute', right: space[4], ...(compact ? { top: space[2.5] } : { bottom: space[2.5] }), opacity: 0.9 }}>
-          Photo: {photo.author}, {photo.licence}
-        </Txt>
-      )}
     </View>
   );
 }

@@ -113,7 +113,6 @@ export function FullPlayer() {
   const { done, total, frac } = useStopProgress();
   const [subs, setSubs] = useState(true);
   if (!p.expanded || !p.stop) return null;
-  const photo = p.photos.find((x) => x.attractionId === p.stop?.attractionId);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={() => p.setExpanded(false)}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
@@ -130,13 +129,6 @@ export function FullPlayer() {
 
           <View style={{ width: '100%', maxWidth: isLaptop ? 400 : undefined, aspectRatio: 1, alignSelf: 'center', borderRadius: radius.card, overflow: 'hidden' }}>
             <StopCover attractionId={p.stop.attractionId} photos={p.photos} size="100%" />
-            {photo && (
-              <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: 'rgba(7,14,32,0.62)' }}>
-                <Txt variant="caption" color="#F1F5F9" numberOfLines={1}>
-                  Photo: {photo.author}, {photo.licence}
-                </Txt>
-              </View>
-            )}
           </View>
 
           <View style={{ gap: space[1] }}>
@@ -357,20 +349,12 @@ export function NowPlaying({ onBrowse }: { onBrowse: () => void }) {
       </View>
     );
   }
-  const photo = p.photos.find((x) => x.attractionId === p.stop?.attractionId);
   return (
     <View style={{ gap: space[6] }}>
       <PageHeader title="Now playing" subtitle={p.title} action={<PlayerSettings subs={subs} onSubs={setSubs} />} />
       <View style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[8], alignItems: isLaptop ? 'center' : 'stretch' }}>
         <View style={{ width: isLaptop ? '42%' : '100%', maxWidth: 420, aspectRatio: 1, borderRadius: radius.card, overflow: 'hidden', alignSelf: isLaptop ? 'flex-start' : 'center' }}>
           <StopCover attractionId={p.stop.attractionId} photos={p.photos} size="100%" />
-          {photo && (
-            <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: 'rgba(7,14,32,0.62)' }}>
-              <Txt variant="caption" color="#F1F5F9" numberOfLines={1}>
-                Photo: {photo.author}, {photo.licence}
-              </Txt>
-            </View>
-          )}
         </View>
         <View style={{ flex: isLaptop ? 1 : undefined, minWidth: 0, gap: space[4] }}>
           <View style={{ gap: space[1] }}>

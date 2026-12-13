@@ -1,4 +1,4 @@
-import { ChevronRight, Headphones, MapPin, MapPinOff, Search, Ticket, X } from 'lucide-react-native';
+import { ChevronRight, Headphones, MapPinOff, Search, Ticket, X } from 'lucide-react-native';
 import type React from 'react';
 import { useEffect, useRef, useState } from 'react';
 import { Pressable, TextInput, View } from 'react-native';

@@ -32,7 +32,6 @@ import {
   type Photo,
   usePrimaryActionClearance,
   aspect,
-  PhotoCredit,
   PhotoViewer,
   photosFor,
   tagsOf,
@@ -162,9 +161,6 @@ function Hero({ a, photo, count, onOpenPhotos, onBack, height }: { a: Attraction
               {count > 1 ? `${count} photos` : 'View photo'}
             </Txt>
           </Pressable>
-          <View style={{ backgroundColor: 'rgba(7,14,32,0.6)', borderRadius: 8, paddingHorizontal: space[2], paddingVertical: 2 }}>
-            <PhotoCredit photo={photo} onDark small />
-          </View>
         </View>
       )}
     </View>

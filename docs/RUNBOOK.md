@@ -53,7 +53,7 @@ at quiet times (night) it can also simply mean nobody entered.
 
 **How to fix.**
 - Debezium task FAILED → `curl -X POST localhost:8083/connectors/citypulse-outbox/restart?includeTasks=true`.
-  After `docker compose down -v`, re-register: see README "How to run the demo".
+  After `docker compose down -v`, re-register: see README "Start it".
 - Worker stopped → start it again (`python -m worker.main` in `services/occupancy-worker`). It resumes
   from its committed offset; dedupe stops double counting.
 - Events in the DLQ → fix the producer so it matches the contract; dead-lettered events are not

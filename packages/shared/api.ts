@@ -1,4 +1,4 @@
-/** Thin BFF client. The base URL comes from EXPO_PUBLIC_BFF_URL (default: local BFF on :4000). */
+/** Thin BFF client. The base URL comes from EXPO_PUBLIC_API_URL (default: local BFF on :4000). */
 import { getHolderId } from './holder';
 import type {
   Attraction,
@@ -26,7 +26,7 @@ import type {
   Walk,
 } from './types';
 
-export const BFF_URL: string = process.env.EXPO_PUBLIC_BFF_URL ?? 'http://localhost:4000';
+export const BFF_URL: string = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 
 /** `code` is the BFF's reason code (e.g. ALREADY_USED); 'NETWORK' when the server is unreachable. */
 export class ApiError extends Error {

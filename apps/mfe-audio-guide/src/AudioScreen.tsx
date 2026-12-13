@@ -114,8 +114,12 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
   const firstName = first?.name ?? p.stops.find((s) => s.attractionId === firstId)?.title ?? 'Museum compound';
   const firstLabel = recent && first ? 'You were looking at' : 'Start here';
   const origin = first?.location ?? p.stops[0]?.location;
-  // nearest first; places whose coordinates aren't verified go last
+  // places with a script (Play) first, "Audio coming soon" last; then nearest first, with places
+  // whose coordinates aren't verified after the verified ones
   const rail = [...all].sort((a, b) => {
+    const ap = stopIndex(a.id) >= 0 ? 0 : 1;
+    const bp = stopIndex(b.id) >= 0 ? 0 : 1;
+    if (ap !== bp) return ap - bp;
     const av = a.locationStatus === 'VERIFIED_APPROX' ? 0 : 1;
     const bv = b.locationStatus === 'VERIFIED_APPROX' ? 0 : 1;
     if (av !== bv) return av - bv;
@@ -163,7 +167,7 @@ export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => vo
 
       {/* Every place, nearest first */}
       <View style={{ gap: space[3] }}>
-        <SectionTitle>Nearby, nearest first</SectionTitle>
+        <SectionTitle>All places</SectionTitle>
         {places.status === 'error' ? (
           <Txt tone="muted">Places can&apos;t be loaded right now.</Txt>
         ) : (
