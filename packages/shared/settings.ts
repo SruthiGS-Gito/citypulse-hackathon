@@ -22,7 +22,7 @@ export const DEFAULT_SETTINGS: Settings = {
   language: 'en',
   voiceURI: null,
   rate: 0.95,
-  sidebarCollapsed: false,
+  sidebarCollapsed: true, // icon rail by default (DESIGN.md)
 };
 
 const KEY = 'citypulse.settings.v1';

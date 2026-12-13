@@ -45,9 +45,11 @@ import {
   usePolling,
   useRequest,
   useSettings,
+  useSheetOpen,
   useSimulatedSourcesActive,
   useTheme,
 } from '@citypulse/shared';
+import { useDemoAutoseed } from '../useDemoAutoseed';
 import { useNextPass } from '../useNextPass';
 import { isActive, SIDEBAR, TABS, type NavItem } from '../nav';
 import { Menu } from './Menu';
@@ -67,6 +69,7 @@ export function AppShell({ children }: { children: ReactNode }) {
   const [settings, update] = useSettings();
   const collapsed = settings.sidebarCollapsed;
   const pathname = usePathname();
+  useDemoAutoseed();
   const [toast, setToast] = useState<string | null>(null);
   useEffect(() => {
     if (!toast) return;
@@ -475,11 +478,14 @@ function NextStopButton() {
   const pathname = usePathname();
   // On phones, Home and place pages have a floating "Get timed entry" bar: sit above it.
   const lift = !isLaptop && (pathname === '/app' || pathname.startsWith('/app/attraction')) ? PRIMARY_ACTION_CLEARANCE - space[4] : 0;
+  // Never cover a bottom sheet (e.g. the Explore place sheet on phones): hide while one is open.
+  const sheetOpen = useSheetOpen();
   const [open, setOpen] = useState(false);
   const { passes, next } = useNextPass();
   const places = usePolling((s) => api.attractions(s), 15_000, []);
   const place = next && places.status === 'success' ? places.data.find((a) => a.id === next.attractionId) : undefined;
   const level = place && place.crowd.status !== 'NO_RECENT_DATA' ? place.crowd.level : null;
+  if (sheetOpen) return null;
   return (
     <View pointerEvents="box-none" style={{ position: 'absolute', right: space[4], bottom: space[4] + lift, alignItems: 'flex-end', gap: space[2], zIndex: 40 }}>
       {open && (

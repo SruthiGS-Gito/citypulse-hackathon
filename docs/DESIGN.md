@@ -62,6 +62,15 @@ blocks in `packages/shared/ui/` (`Page`, `Grid`, `TextBlock`, `Segmented`, `Icon
   (tap zooms in); no clustering from zoom 17. The selected place never hides in a cluster.
 - Selected place: 360 px side panel on laptop, bottom sheet on phone; buttons wrap.
 
+## CrowdPulse (Phase 4)
+- Equal-width place row, ring with the status word, one sentence, equal-width time bar, big
+  Quiet / Busy / Packed buttons; numbers in "More details". No data: the usual pattern from the
+  forecast, or "No live reading right now", plus "Try demo data". Never "we can't say".
+
+## Audio (Phase 5)
+- Every audio card: maroon gradient `#7A1F3D -> #4A1228`, white glyphs and text (contrast > 7:1). No blue cards.
+- Player settings (voice, speed, subtitles) live in the player's gear popover, not in Settings.
+
 ---
 
 # Earlier design notes (superseded where they conflict with the rules above)

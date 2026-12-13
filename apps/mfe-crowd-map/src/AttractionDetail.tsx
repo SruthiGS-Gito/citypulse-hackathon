@@ -1,8 +1,9 @@
 import { ArrowLeft, Clock, Expand, Footprints, Info, Users } from 'lucide-react-native';
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Defs, LinearGradient, Rect, Stop } from 'react-native-svg';
 import {
+  setRecentPlace,
   ago,
   api,
   COMPOUND,
@@ -64,6 +65,7 @@ export function AttractionDetail({
   const history = usePolling((s) => api.history(id, s), 10_000, [id]);
   const [tab, setTab] = useState<Tab>('Overview');
   const [viewer, setViewer] = useState<number | null>(null);
+  useEffect(() => setRecentPlace(id), [id]); // Audio's first card: "the place you were looking at"
 
   if (places.status === 'loading') return <LoadingSkeleton blocks={[280, 200]} />;
   if (places.status === 'error')

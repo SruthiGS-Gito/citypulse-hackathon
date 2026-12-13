@@ -35,3 +35,5 @@ export * from './tags';
 export * from './ui/Disclosure';
 export * from './ui/Page';
 export * from './ui/Controls';
+export * from './sheet';
+export * from './recent';

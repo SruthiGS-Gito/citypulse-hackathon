@@ -24,6 +24,7 @@ import {
   useBreakpoint,
   useNow,
   useRequest,
+  useSheet,
   useTheme,
   walkLabel,
   walkMinutes,
@@ -275,6 +276,7 @@ function SelectedPlace({
   const { colors } = useTheme();
   const now = useNow(5000);
   const level = levelOf(a);
+  useSheet(sheet); // the shell hides its floating ticket button while this sheet is open
   const walk = a.dayTrip ? 'Day trip' : `${walkLabel(walkMinutes(COMPOUND, a.location))}`;
   const box = sheet
     ? { position: 'absolute' as const, left: space[2], right: space[2], bottom: space[2], maxWidth: 420, alignSelf: 'center' as const, ...elevation[3] }

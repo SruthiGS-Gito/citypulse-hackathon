@@ -47,7 +47,7 @@ export function TimeSelector({
           </Txt>
           {timeline && !error && (
             <InfoButton label="How this is worked out" align="left">
-              <Txt variant="h4">{timeline.label}</Txt>
+              <Txt variant="h4">{timeline.label.replace(/simulated history/gi, 'demo history')}</Txt>
               <Txt variant="small" tone="muted">
                 {timeline.why}
               </Txt>

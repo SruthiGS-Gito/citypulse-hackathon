@@ -1,17 +1,17 @@
-import { Megaphone, ShieldCheck } from 'lucide-react-native';
 import { useState } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   ago,
   api,
   ApiError,
-  Button,
-  CrowdBadge,
   crowdStyle,
-  GlassCard,
+  InfoButton,
   istTime,
+  radius,
   space,
+  StatusWord,
   Txt,
+  useBreakpoint,
   useNow,
   usePolling,
   useTheme,
@@ -40,10 +40,10 @@ const ERROR_TEXT: Record<string, string> = {
  * and appear next to the gate-scan level as "Visitors say", never mixed into it.
  */
 export function ReportCrowd({ attractionId, placeName }: { attractionId: string; placeName: string }) {
-  const { colors } = useTheme();
+  const { colors, name } = useTheme();
+  const { isLaptop } = useBreakpoint();
   const now = useNow(15_000);
   const list = usePolling((s) => api.crowdReports(attractionId, s), 15_000, [attractionId]);
-  const [open, setOpen] = useState(false);
   const [sending, setSending] = useState<ReportWord | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [sentUntil, setSentUntil] = useState<string | null>(null);
@@ -54,7 +54,6 @@ export function ReportCrowd({ attractionId, placeName }: { attractionId: string;
     try {
       const r = await api.reportCrowd(attractionId, word);
       setSentUntil(r.expiresAt);
-      setOpen(false);
       list.reload();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'NETWORK';
@@ -67,86 +66,85 @@ export function ReportCrowd({ attractionId, placeName }: { attractionId: string;
   const summary =
     list.status === 'success' && list.data.count > 0 && list.data.summary ? (
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[2] }}>
-        <Txt variant="bodyStrong">Visitors say</Txt>
-        <CrowdBadge level={list.data.summary} size="sm" />
+        <Txt variant="small" tone="muted">
+          Visitors say
+        </Txt>
+        <StatusWord level={list.data.summary} />
         <Txt variant="small" tone="subtle">
           {`${list.data.count} ${list.data.count === 1 ? 'report' : 'reports'}, latest ${ago(Date.parse(list.data.latestAt!), now)}`}
         </Txt>
       </View>
-    ) : list.status === 'success' ? (
-      <Txt tone="muted">No recent visitor reports (last 45 minutes).</Txt>
     ) : list.status === 'error' ? (
-      <Txt tone="muted">Visitor reports can't be loaded right now.</Txt>
-    ) : (
-      <Txt tone="subtle">Loading visitor reports…</Txt>
-    );
+      <Txt variant="small" tone="muted">
+        Visitor reports can&apos;t be loaded right now.
+      </Txt>
+    ) : null;
 
   return (
-    <GlassCard style={{ gap: space[3] }}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
-        <Megaphone size={20} color={colors.accent} aria-hidden />
-        <Txt variant="h3" accessibilityRole="header">
-          Report crowd
+    <View style={{ gap: space[4], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1] }}>
+        <Txt variant="h2" accessibilityRole="header" style={{ flexShrink: 1 }}>
+          How busy is {placeName}?
         </Txt>
+        <InfoButton label="About visitor reports" align="left">
+          <Txt variant="h4">About visitor reports</Txt>
+          <Txt variant="small" tone="muted">
+            Just one word. No photo is taken or uploaded, no location is sent, and we don&apos;t store who you are. The
+            server records the time; your report disappears after 45 minutes.
+          </Txt>
+          <Txt variant="small" tone="muted">
+            Reports are shown next to the gate-scan level, never mixed into it. One report per place every 30 minutes.
+          </Txt>
+        </InfoButton>
       </View>
-      {summary}
-
+      <View role="group" aria-label={`How busy is ${placeName} right now?`} style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[3] }}>
+        {WORDS.map((w) => {
+          const c = crowdStyle(w.level);
+          return (
+            <Pressable
+              key={w.word}
+              accessibilityRole="button"
+              accessibilityLabel={`Report ${w.label}`}
+              accessibilityState={{ disabled: sending !== null, busy: sending === w.word }}
+              disabled={sending !== null}
+              onPress={() => send(w.word)}
+              style={(st) => ({
+                flex: isLaptop ? 1 : undefined,
+                flexBasis: isLaptop ? 0 : undefined,
+                height: 64,
+                flexDirection: 'row',
+                alignItems: 'center',
+                justifyContent: 'center',
+                gap: space[3],
+                borderRadius: radius.control,
+                borderWidth: 2,
+                borderColor: c.badge[name].border,
+                backgroundColor: (st as { hovered?: boolean }).hovered ? c.badge[name].bg : colors.surface,
+                opacity: sending !== null && sending !== w.word ? 0.6 : 1,
+              })}
+            >
+              <View aria-hidden style={{ width: 14, height: 14, borderRadius: 7, backgroundColor: c.fill[name].solid }} />
+              <Txt variant="h3" color={c.badge[name].text}>
+                {sending === w.word ? 'Sending…' : w.label}
+              </Txt>
+            </Pressable>
+          );
+        })}
+      </View>
       {sentUntil && (
         <Txt accessibilityRole="alert" tone="muted">
           {`Thanks. Your report shows until ${istTime(sentUntil)} IST, then it expires.`}
         </Txt>
       )}
-
-      {!open ? (
-        <Button
-          kind="neutral"
-          label={`How busy is ${placeName}?`}
-          onPress={() => {
-            setOpen(true);
-            setError(null);
-          }}
-          style={{ alignSelf: 'flex-start' }}
-        />
-      ) : (
-        <View style={{ gap: space[3] }}>
-          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
-            <ShieldCheck size={18} color={colors.accent} aria-hidden />
-            <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-              Just one word. No photo is taken or uploaded, no location is sent, and we don't store
-              who you are. The server records the time; your report disappears after 45 minutes.
-            </Txt>
-          </View>
-          <View role="group" aria-label={`How busy is ${placeName} right now?`} style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {WORDS.map((w) => (
-              <Button
-                key={w.word}
-                kind="neutral"
-                label={w.label}
-                accessibilityLabel={`${w.label}: ${crowdStyle(w.level).word}`}
-                icon={<LevelDot level={w.level} />}
-                loading={sending === w.word}
-                disabled={sending !== null}
-                onPress={() => send(w.word)}
-              />
-            ))}
-            <Button kind="neutral" label="Cancel" disabled={sending !== null} onPress={() => setOpen(false)} />
-          </View>
-        </View>
-      )}
-
       {error && (
         <Txt tone="danger" accessibilityRole="alert">
           {error}
         </Txt>
       )}
-      <Txt variant="caption" tone="subtle">
-        Shown next to gate scans, not mixed into the crowd level. One report per place every 30 minutes.
+      {summary}
+      <Txt variant="small" tone="subtle">
+        One word only. No photo, no location.
       </Txt>
-    </GlassCard>
+    </View>
   );
-}
-
-function LevelDot({ level }: { level: CrowdLevel }) {
-  const { name } = useTheme();
-  return <View aria-hidden style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: crowdStyle(level).fill[name].solid }} />;
 }

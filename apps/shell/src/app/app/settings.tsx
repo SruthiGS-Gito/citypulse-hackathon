@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Linking, Platform, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import {
   brand,
   Button,
@@ -14,7 +14,7 @@ import {
   type Appearance,
   Page,
 } from '@citypulse/shared';
-import { bestVoice, clearSavedAudio, previewVoice, RATES, useVoices, voiceScore } from '@citypulse/mfe-audio-guide';
+import { clearSavedAudio } from '@citypulse/mfe-audio-guide';
 import { PHOTOS } from '../../photos';
 
 const APPEARANCE: { value: Appearance; label: string }[] = [
@@ -55,7 +55,6 @@ export default function SettingsRoute() {
         </Txt>
       </Section>
 
-      <AudioSettings rate={s.rate} voiceURI={s.voiceURI} update={update} />
 
       <Section title="Your data on this device">
         <Txt tone="muted">
@@ -135,56 +134,7 @@ export default function SettingsRoute() {
   );
 }
 
-function AudioSettings({
-  rate,
-  voiceURI,
-  update,
-}: {
-  rate: number;
-  voiceURI: string | null;
-  update: (p: { rate?: number; voiceURI?: string | null }) => void;
-}) {
-  const voices = useVoices();
-  const english = voices.filter((v) => voiceScore(v) >= 0).sort((a, b) => voiceScore(b) - voiceScore(a)).slice(0, 8);
-  const auto = bestVoice(voices, null);
-  const canSpeak = Platform.OS === 'web' && voices.length > 0;
-  const [previewed, setPreviewed] = useState(false);
-  return (
-    <Section title="Audio walk voice" labelId="set-voice">
-      {canSpeak ? (
-        <>
-          <ChipRow labelId="set-voice">
-            <Chip label={auto ? `Automatic (${auto.name})` : 'Automatic'} selected={voiceURI === null} onPress={() => update({ voiceURI: null })} />
-            {english.map((v) => (
-              <Chip key={v.voiceURI} label={`${v.name} · ${v.lang}`} selected={voiceURI === v.voiceURI} onPress={() => update({ voiceURI: v.voiceURI })} />
-            ))}
-          </ChipRow>
-          <Txt variant="small" tone="subtle">
-            Voices come from your device. The best ones are in Microsoft Edge (names with "Natural" or "Online").
-          </Txt>
-        </>
-      ) : (
-        <Txt tone="muted">This device has no read-aloud voices here, so the player shows timed text instead.</Txt>
-      )}
-      <Txt variant="bodyStrong" nativeID="set-speed">
-        Speed
-      </Txt>
-      <ChipRow labelId="set-speed">
-        {RATES.map((r) => (
-          <Chip key={r} label={`${r}x`} selected={Math.abs(rate - r) < 0.001} onPress={() => update({ rate: r })} />
-        ))}
-      </ChipRow>
-      {canSpeak && (
-        <Button
-          kind="neutral"
-          label={previewed ? 'Play preview again' : 'Play preview'}
-          onPress={() => setPreviewed(previewVoice(voices, voiceURI, rate))}
-          style={{ alignSelf: 'flex-start' }}
-        />
-      )}
-    </Section>
-  );
-}
+
 
 function Section({ title, labelId, children }: { title: string; labelId?: string; children: React.ReactNode }) {
   return (

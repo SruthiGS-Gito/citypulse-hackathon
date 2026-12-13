@@ -13,15 +13,26 @@ export function Disclosure({
   title,
   hint,
   defaultOpen = false,
+  open: controlled,
+  onToggle,
   children,
 }: {
   title: string;
   hint?: string;
   defaultOpen?: boolean;
+  /** controlled mode (e.g. the player's subtitles toggle) */
+  open?: boolean;
+  onToggle?: (open: boolean) => void;
   children: ReactNode;
 }) {
   const { colors } = useTheme();
-  const [open, setOpen] = useState(defaultOpen);
+  const [inner, setInner] = useState(defaultOpen);
+  const open = controlled ?? inner;
+  const setOpen = (f: (o: boolean) => boolean) => {
+    const next = f(open);
+    if (controlled === undefined) setInner(next);
+    onToggle?.(next);
+  };
   const Icon = open ? ChevronDown : ChevronRight;
   return (
     <View style={{ gap: space[4] }}>
@@ -37,7 +48,7 @@ export function Disclosure({
           gap: space[2],
           paddingHorizontal: space[3],
           paddingVertical: space[2],
-          borderRadius: radius.md,
+          borderRadius: radius.control,
           borderWidth: 1,
           borderColor: focused ? colors.accent : colors.borderStrong,
           backgroundColor: pressed ? colors.accentSoft : colors.surfaceMuted,

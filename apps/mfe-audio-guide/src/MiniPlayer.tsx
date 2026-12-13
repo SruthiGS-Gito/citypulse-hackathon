@@ -1,10 +1,24 @@
-import { ChevronDown, ChevronUp, Info, ListMusic, SkipBack, SkipForward, X } from 'lucide-react-native';
+import { ChevronDown, ChevronUp, Settings2, SkipBack, SkipForward, X } from 'lucide-react-native';
+import { useState } from 'react';
 import { Modal, Platform, Pressable, ScrollView, View } from 'react-native';
-import { elevation, radius, space, touch, Txt, useBreakpoint, useTheme, PhotoCredit 
+import {
+  Disclosure,
+  elevation,
+  IconButton as SharedIconButton,
+  Popover,
+  radius,
+  Segmented,
+  space,
+  Tooltip,
+  touch,
+  Txt,
+  useBreakpoint,
+  useSettings,
+  useTheme,
 } from '@citypulse/shared';
-import { LangChips, IconButton, PlayButton, StopCover } from './parts';
+import { IconButton, PlayButton, StopCover } from './parts';
 import { fmtTime, useAudioPlayer } from './player';
-import { RATES, sentenceSeconds } from './speech';
+import { bestVoice, RATES, sentenceSeconds, useVoices, voiceScore } from './speech';
 
 function useStopProgress() {
   const p = useAudioPlayer();
@@ -78,142 +92,207 @@ export function MiniPlayer() {
   );
 }
 
-/** Expanded player: big cover, the sentence being read, speed, language and the queue. */
+/**
+ * Expanded player: large cover, title, scrubber, previous / play / next, and a gear popover for
+ * voice, speed and subtitles. Subtitles sit in a collapsible panel.
+ */
 export function FullPlayer() {
   const { colors } = useTheme();
   const { isLaptop } = useBreakpoint();
   const p = useAudioPlayer();
   const { done, total, frac } = useStopProgress();
+  const [subs, setSubs] = useState(true);
   if (!p.expanded || !p.stop) return null;
+  const photo = p.photos.find((x) => x.attractionId === p.stop?.attractionId);
   return (
     <Modal visible transparent animationType="slide" onRequestClose={() => p.setExpanded(false)}>
       <View style={{ flex: 1, backgroundColor: colors.background }}>
-        <ScrollView contentContainerStyle={{ width: '100%', maxWidth: 720, alignSelf: 'center', padding: space[4], gap: space[4] }}>
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
-            <IconButton label="Close player" onPress={() => p.setExpanded(false)}>
-              <ChevronDown size={26} color={colors.text} aria-hidden />
-            </IconButton>
-            <Txt variant="eyebrow" tone="muted">
+        <ScrollView contentContainerStyle={{ width: '100%', maxWidth: 560, alignSelf: 'center', padding: space[4], paddingBottom: space[12], gap: space[4] }}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', height: 56, zIndex: 20, position: 'relative' }}>
+            <SharedIconButton label="Close player" onPress={() => p.setExpanded(false)}>
+              <ChevronDown size={24} color={colors.text} aria-hidden />
+            </SharedIconButton>
+            <Txt variant="small" tone="muted" numberOfLines={1} style={{ flexShrink: 1, textAlign: 'center' }}>
               {p.title}
             </Txt>
-            <View style={{ width: touch.min }} />
-          </View>
-          <View style={{ width: '100%', maxWidth: isLaptop ? 420 : undefined, aspectRatio: 1, alignSelf: 'center', borderRadius: radius['2xl'], overflow: 'hidden' }}>
-            <StopCover attractionId={p.stop.attractionId} photos={p.photos} size="100%" />
-          </View>
-          <View style={{ gap: space[1] }}>
-            <Txt variant="h2" accessibilityRole="header">
-              {p.stop.order}. {p.stop.title}
-            </Txt>
-            {(() => {
-              const ph = p.photos.find((x) => x.attractionId === p.stop?.attractionId);
-              return ph ? <PhotoCredit photo={ph} /> : null;
-            })()}
+            <PlayerSettings subs={subs} onSubs={setSubs} />
           </View>
 
-          <View accessibilityLiveRegion="polite" style={{ minHeight: 88, padding: space[4], borderRadius: radius.xl, backgroundColor: colors.accentSoft, borderLeftWidth: 4, borderLeftColor: colors.primary }}>
-            <Txt variant="h4">{p.lines[p.line] ?? ''}</Txt>
-            {p.lines[p.line + 1] && (
-              <Txt tone="muted" style={{ marginTop: space[2] }}>
-                {p.lines[p.line + 1]}
-              </Txt>
+          <View style={{ width: '100%', maxWidth: isLaptop ? 400 : undefined, aspectRatio: 1, alignSelf: 'center', borderRadius: radius.card, overflow: 'hidden' }}>
+            <StopCover attractionId={p.stop.attractionId} photos={p.photos} size="100%" />
+            {photo && (
+              <View pointerEvents="none" style={{ position: 'absolute', right: 0, bottom: 0, paddingHorizontal: 6, paddingVertical: 2, borderTopLeftRadius: 6, backgroundColor: 'rgba(7,14,32,0.62)' }}>
+                <Txt variant="caption" color="#F1F5F9" numberOfLines={1}>
+                  Photo: {photo.author}, {photo.licence}
+                </Txt>
+              </View>
             )}
           </View>
 
           <View style={{ gap: space[1] }}>
-            <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted }}>
-              <View style={{ height: 6, borderRadius: 3, width: `${frac * 100}%`, backgroundColor: colors.primary }} />
-            </View>
-            <View style={{ flexDirection: 'row', justifyContent: 'space-between' }}>
-              <Txt variant="small" tone="muted">
-                {fmtTime(done)}
-              </Txt>
-              <Txt variant="small" tone="muted">
-                ~{fmtTime(total)}
-              </Txt>
-            </View>
+            <Txt variant="h2" accessibilityRole="header">
+              {p.stop.title}
+            </Txt>
+            <Txt variant="small" tone="muted">
+              Stop {p.stop.order} of {p.stops.length}
+            </Txt>
           </View>
 
-          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[6] }}>
-            <IconButton label="Previous stop" caption="Previous" onPress={p.prev}>
-              <SkipBack size={26} color={colors.text} aria-hidden />
+          <Scrubber frac={frac} lines={p.lines.length} line={p.line} onSeek={p.seek} />
+          <View style={{ flexDirection: 'row', justifyContent: 'space-between', marginTop: -space[2] }}>
+            <Txt variant="small" tone="muted">
+              {fmtTime(done)}
+            </Txt>
+            <Txt variant="small" tone="muted">
+              ~{fmtTime(total)}
+            </Txt>
+          </View>
+
+          <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: space[8] }}>
+            <IconButton label="Previous stop" onPress={p.prev}>
+              <SkipBack size={28} color={colors.text} aria-hidden />
             </IconButton>
             <PlayButton playing={p.playing} onPress={p.toggle} size={72} />
-            <IconButton label="Next stop" caption="Next" onPress={p.next} disabled={p.index + 1 >= p.stops.length}>
-              <SkipForward size={26} color={colors.text} aria-hidden />
+            <IconButton label="Next stop" onPress={p.next} disabled={p.index + 1 >= p.stops.length}>
+              <SkipForward size={28} color={colors.text} aria-hidden />
             </IconButton>
           </View>
 
-          <View style={{ gap: space[2] }}>
-            <Txt variant="bodyStrong">Speed</Txt>
-            <View accessibilityRole="radiogroup" accessibilityLabel="Speed" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {RATES.map((r) => {
-                const on = Math.abs(r - p.rate) < 0.001;
+          <Disclosure title="Subtitles" hint={subs ? 'The sentence being read' : 'Hidden'} open={subs} onToggle={setSubs}>
+            <View accessibilityLiveRegion="polite" style={{ minHeight: 72, gap: space[2] }} {...({ dataSet: { selectable: 'true' } } as object)}>
+              <Txt variant="h4">{p.lines[p.line] ?? ''}</Txt>
+              {p.lines[p.line + 1] && <Txt tone="muted">{p.lines[p.line + 1]}</Txt>}
+            </View>
+          </Disclosure>
+
+          <Disclosure title="Up next" hint={`${p.stops.length} stops`}>
+            <View style={{ gap: space[1] }}>
+              {p.stops.map((s, i) => {
+                const on = i === p.index;
                 return (
                   <Pressable
-                    key={r}
-                    accessibilityRole="radio"
-                    accessibilityState={{ checked: on }}
-                    accessibilityLabel={`Speed ${r} times`}
-                    onPress={() => p.setRate(r)}
-                    style={{ minHeight: touch.min, minWidth: 56, paddingHorizontal: space[3], borderRadius: radius.full, alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: on ? colors.primary : colors.border, backgroundColor: on ? colors.primary : 'transparent' }}
+                    key={s.order}
+                    accessibilityRole="button"
+                    accessibilityLabel={`${on ? 'Now playing: ' : 'Play '}stop ${s.order}, ${s.title}`}
+                    onPress={() => p.playWalk(i)}
+                    style={{ minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[3], borderRadius: radius.control, backgroundColor: on ? colors.accentSoft : 'transparent' }}
                   >
-                    <Txt variant="bodyStrong" color={on ? colors.onPrimary : colors.text}>
-                      {r}x
+                    <Txt variant="bodyStrong" color={on ? colors.accent : colors.textMuted} style={{ width: 20 }}>
+                      {s.order}
+                    </Txt>
+                    <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
+                      {s.title}
+                    </Txt>
+                    <Txt variant="small" tone="muted">
+                      ~{fmtTime(p.stopSeconds(i))}
                     </Txt>
                   </Pressable>
                 );
               })}
             </View>
-          </View>
+          </Disclosure>
 
-          <View style={{ gap: space[2] }}>
-            <Txt variant="bodyStrong">Language</Txt>
-            <LangChips />
-          </View>
-
-          <View style={{ gap: space[2] }}>
-            <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'center' }}>
-              <ListMusic size={18} color={colors.textMuted} aria-hidden />
-              <Txt variant="bodyStrong">Queue</Txt>
-            </View>
-            {p.stops.map((s, i) => {
-              const on = i === p.index;
-              return (
-                <Pressable
-                  key={s.order}
-                  accessibilityRole="button"
-                  accessibilityLabel={`${on ? 'Now playing: ' : 'Play '}stop ${s.order}, ${s.title}`}
-                  onPress={() => p.playWalk(i)}
-                  style={{ minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: space[3], paddingHorizontal: space[3], borderRadius: radius.lg, backgroundColor: on ? colors.accentSoft : 'transparent' }}
-                >
-                  <Txt variant="bodyStrong" color={on ? colors.accent : colors.textMuted} style={{ width: 20 }}>
-                    {s.order}
-                  </Txt>
-                  <Txt variant="bodyStrong" style={{ flex: 1 }} numberOfLines={1}>
-                    {s.title}
-                  </Txt>
-                  <Txt variant="small" tone="muted">
-                    ~{fmtTime(p.stopSeconds(i))}
-                  </Txt>
-                </Pressable>
-              );
-            })}
-          </View>
-
-          <View style={{ flexDirection: 'row', gap: space[2], alignItems: 'flex-start' }}>
-            <Info size={16} color={colors.textMuted} aria-hidden />
-            <Txt variant="small" tone="muted" style={{ flex: 1 }}>
-              {p.mode === 'voice'
-                ? `Read aloud by your device's voice${p.voiceName ? ` (${p.voiceName})` : ''}, not a recording. Best voices: Microsoft Edge. Change the voice in Settings.`
-                : Platform.OS === 'web'
-                  ? 'This browser has no speech voice, so subtitles advance on a timer instead.'
-                  : 'Read-aloud is not available in the phone app yet, so subtitles advance on a timer.'}{' '}
-              Scripts are drafts from cited sources, not yet reviewed.
-            </Txt>
-          </View>
+          <Txt variant="small" tone="subtle">
+            {p.mode === 'voice'
+              ? `Read aloud by your device's voice${p.voiceName ? ` (${p.voiceName})` : ''}, not a recording.`
+              : Platform.OS === 'web'
+                ? 'This browser has no speech voice, so subtitles advance on a timer.'
+                : 'Read-aloud is not available in the phone app yet, so subtitles advance on a timer.'}{' '}
+            Scripts are drafts from cited sources, not yet reviewed.
+          </Txt>
         </ScrollView>
       </View>
     </Modal>
+  );
+}
+
+/** Scrubber: tap or drag-free click to jump to a sentence; arrow keys / swipe actions step by one. */
+function Scrubber({ frac, lines, line, onSeek }: { frac: number; lines: number; line: number; onSeek: (i: number) => void }) {
+  const { colors } = useTheme();
+  const [w, setW] = useState(1);
+  return (
+    <Pressable
+      accessibilityRole="adjustable"
+      accessibilityLabel="Position in this stop"
+      accessibilityValue={{ min: 1, max: Math.max(1, lines), now: line + 1, text: `Sentence ${line + 1} of ${lines}` }}
+      accessibilityActions={[{ name: 'increment' }, { name: 'decrement' }]}
+      onAccessibilityAction={(e) => onSeek(Math.max(0, Math.min(lines - 1, line + (e.nativeEvent.actionName === 'increment' ? 1 : -1))))}
+      onLayout={(e) => setW(e.nativeEvent.layout.width || 1)}
+      onPress={(e) => onSeek(Math.max(0, Math.min(lines - 1, Math.floor((e.nativeEvent.locationX / w) * lines))))}
+      {...({
+        onKeyDown: (e: { key: string; preventDefault: () => void }) => {
+          if (e.key === 'ArrowRight' || e.key === 'ArrowLeft') {
+            e.preventDefault();
+            onSeek(Math.max(0, Math.min(lines - 1, line + (e.key === 'ArrowRight' ? 1 : -1))));
+          }
+        },
+      } as object)}
+      style={{ height: touch.min, justifyContent: 'center' }}
+    >
+      <View style={{ height: 6, borderRadius: 3, backgroundColor: colors.surfaceMuted }}>
+        <View style={{ height: 6, borderRadius: 3, width: `${frac * 100}%`, backgroundColor: colors.primary }} />
+      </View>
+      <View style={{ position: 'absolute', left: `${frac * 100}%`, marginLeft: -8, width: 16, height: 16, borderRadius: 8, backgroundColor: colors.primary, borderWidth: 2, borderColor: colors.surface }} />
+    </Pressable>
+  );
+}
+
+/** Gear popover: voice, speed, subtitles. (These used to live in Settings.) */
+function PlayerSettings({ subs, onSubs }: { subs: boolean; onSubs: (v: boolean) => void }) {
+  const { colors } = useTheme();
+  const p = useAudioPlayer();
+  const [settings, update] = useSettings();
+  const voices = useVoices();
+  const english = voices.filter((v) => voiceScore(v) >= 0).sort((a, b) => voiceScore(b) - voiceScore(a)).slice(0, 6);
+  const auto = bestVoice(voices, null);
+  return (
+    <Popover
+      label="Player settings"
+      width={320}
+      trigger={() => (
+        <Tooltip text="Voice, speed and subtitles">
+          <View style={{ width: touch.min, height: touch.min, alignItems: 'center', justifyContent: 'center' }}>
+            <Settings2 size={22} color={colors.text} aria-hidden />
+          </View>
+        </Tooltip>
+      )}
+    >
+      <Txt variant="h4">Voice</Txt>
+      {voices.length === 0 ? (
+        <Txt variant="small" tone="muted">
+          No read-aloud voices on this device, so subtitles advance on a timer.
+        </Txt>
+      ) : (
+        <View style={{ gap: space[1] }}>
+          {[{ uri: null as string | null, label: auto ? `Automatic (${auto.name})` : 'Automatic' }, ...english.map((v) => ({ uri: v.voiceURI as string | null, label: v.name }))].map((o) => {
+            const on = settings.voiceURI === o.uri;
+            return (
+              <Pressable
+                key={o.uri ?? 'auto'}
+                accessibilityRole="radio"
+                accessibilityState={{ checked: on }}
+                onPress={() => update({ voiceURI: o.uri })}
+                style={{ minHeight: touch.min, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[2], borderRadius: radius.control, backgroundColor: on ? colors.accentSoft : 'transparent' }}
+              >
+                <View style={{ width: 16, height: 16, borderRadius: 8, borderWidth: 2, borderColor: on ? colors.primary : colors.borderStrong, alignItems: 'center', justifyContent: 'center' }}>
+                  {on && <View style={{ width: 8, height: 8, borderRadius: 4, backgroundColor: colors.primary }} />}
+                </View>
+                <Txt variant="small" numberOfLines={1} style={{ flex: 1 }}>
+                  {o.label}
+                </Txt>
+              </Pressable>
+            );
+          })}
+        </View>
+      )}
+      <Txt variant="h4" style={{ marginTop: space[2] }}>
+        Speed
+      </Txt>
+      <Segmented label="Speed" scroll segmentWidth={64} segments={RATES.map((r) => ({ value: String(r), label: `${r}x` }))} value={String(RATES.find((r) => Math.abs(r - p.rate) < 0.001) ?? '')} onChange={(v) => p.setRate(Number(v))} />
+      <Txt variant="h4" style={{ marginTop: space[2] }}>
+        Subtitles
+      </Txt>
+      <Segmented label="Subtitles" segments={[{ value: 'on', label: 'On' }, { value: 'off', label: 'Off' }]} value={subs ? 'on' : 'off'} onChange={(v) => onSubs(v === 'on')} />
+    </Popover>
   );
 }

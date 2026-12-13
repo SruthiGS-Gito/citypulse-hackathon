@@ -1,26 +1,26 @@
-import { CheckCircle2, CloudOff, Download, Headphones, Play, Search } from 'lucide-react-native';
-import { useState } from 'react';
-import { Pressable, TextInput, View } from 'react-native';
+import { CheckCircle2, CloudOff, Download, Headphones } from 'lucide-react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 import Svg, { Circle, Defs, LinearGradient, Path, Rect, Stop, Text as SvgText } from 'react-native-svg';
 import {
+  api,
   Button,
-  CardGrid,
   EmptyState,
   ErrorState,
+  getRecentPlace,
   haversineKm,
   LoadingSkeleton,
-  MediaCard,
+  Page,
   radius,
   space,
   touch,
   Txt,
   useBreakpoint,
+  useRequest,
   useTheme,
   walkMinutes,
   type Walk,
-  Page,
 } from '@citypulse/shared';
-import { PlayButton, StopCover } from './parts';
+import { AudioCard, MAROON, MaroonFill, MaroonPlay, StopCover } from './parts';
 import { fmtTime, useAudioPlayer, WALK_ID, type WalkSource } from './player';
 
 export interface WalkSummary {
@@ -95,99 +95,114 @@ export function RouteArt({ stops, active, height = 170 }: { stops: Walk['stops']
   );
 }
 
-/** Audio library: search, "Continue listening", and the walks as playlist cards. */
+/** Audio, Spotify / Audible style: the place you were looking at first, then every place by distance. */
 export function AudioScreen({ onOpenWalk }: { onOpenWalk: (walkId: string) => void }) {
-  const { colors } = useTheme();
-  const { isLaptop, isWide } = useBreakpoint();
+  const { isLaptop } = useBreakpoint();
   const p = useAudioPlayer();
-  const [q, setQ] = useState('');
-  if (p.walk.status === 'loading') return <LoadingSkeleton blocks={[56, 180, 260]} />;
+  const places = useRequest((s) => api.attractions(s), []);
+  if (p.walk.status === 'loading' || places.status === 'loading') return <LoadingSkeleton blocks={[56, 200, 240]} />;
   if (p.walk.status === 'error')
-    return <ErrorState title="Can't load the audio walks" message="The server didn't respond and there is no saved copy on this device yet." onRetry={p.walk.reload} />;
+    return <ErrorState title="Can't load the audio walk" message="The server didn't respond and there is no saved copy on this device yet." onRetry={p.walk.reload} />;
   const { source, saved } = p.walk.data;
-  const walks = [summarise(WALK_ID, p.title, p.stops)];
-  const query = q.trim().toLowerCase();
-  const shown = walks.filter((w) => !query || w.title.toLowerCase().includes(query) || w.stops.some((s) => s.title.toLowerCase().includes(query)));
-  const resume = p.progress && p.stops[p.progress.stop];
+  const stopIndex = (aid: string) => p.stops.findIndex((s) => s.attractionId === aid);
+  const all = places.status === 'success' ? places.data : [];
+  const recent = getRecentPlace();
+  const firstId = (recent && all.some((a) => a.id === recent) ? recent : null) ?? p.stops[0]?.attractionId;
+  const first = all.find((a) => a.id === firstId);
+  const firstName = first?.name ?? p.stops.find((s) => s.attractionId === firstId)?.title ?? 'Museum compound';
+  const firstLabel = recent && first ? 'You were looking at' : 'Start here';
+  const origin = first?.location ?? p.stops[0]?.location;
+  // nearest first; places whose coordinates aren't verified go last
+  const rail = [...all].sort((a, b) => {
+    const av = a.locationStatus === 'VERIFIED_APPROX' ? 0 : 1;
+    const bv = b.locationStatus === 'VERIFIED_APPROX' ? 0 : 1;
+    if (av !== bv) return av - bv;
+    return origin ? haversineKm(origin, a.location) - haversineKm(origin, b.location) : 0;
+  });
+  const dur = (i: number) => `~${fmtTime(p.stopSeconds(i))}`;
+  const play = (i: number) => (p.active && p.index === i ? p.toggle() : p.playWalk(i));
+  const fi = firstId ? stopIndex(firstId) : -1;
+  const w = summarise(WALK_ID, p.title, p.stops);
 
   return (
-    <Page gap={space[6]}>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3] }}>
-        <Headphones size={32} color={colors.accent} aria-hidden />
-        <Txt variant="display" accessibilityRole="header">
-          Audio
-        </Txt>
-      </View>
-      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: touch.comfortable, paddingHorizontal: space[4], borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, maxWidth: 560 }}>
-        <Search size={18} color={colors.textMuted} aria-hidden />
-        <TextInput
-          value={q}
-          onChangeText={setQ}
-          placeholder="Search walks and stops"
-          placeholderTextColor={colors.textSubtle}
-          accessibilityLabel="Search walks and stops"
-          style={{ flex: 1, minHeight: 44, color: colors.text, fontSize: 15, outlineStyle: 'none' } as object}
-        />
-      </View>
+    <Page gap={space[8]}>
+      <Txt variant="display" accessibilityRole="header" aria-level={1}>
+        Audio
+      </Txt>
 
-      {resume && !query && (
-        <View style={{ gap: space[3] }}>
-          <Txt variant="h3" accessibilityRole="header">
-            Continue listening
-          </Txt>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Continue listening: stop ${resume.order}, ${resume.title}`}
-            onPress={() => p.playWalk(p.progress?.stop ?? 0)}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], padding: space[3], borderRadius: radius.xl, borderWidth: 1, borderColor: colors.glassBorder, backgroundColor: colors.glass, maxWidth: 560 }}
-          >
-            <View style={{ width: 64, height: 64, borderRadius: radius.md, overflow: 'hidden' }}>
-              <StopCover attractionId={resume.attractionId} photos={p.photos} size={64} />
-            </View>
-            <View style={{ flex: 1 }}>
-              <Txt variant="bodyStrong" numberOfLines={1}>
-                {resume.order}. {resume.title}
+      {/* First card: the place being viewed (or the walk's first stop) */}
+      <MaroonFill style={{ borderRadius: radius.card, padding: isLaptop ? space[8] : space[6], maxWidth: 840 }}>
+        <View style={{ flexDirection: isLaptop ? 'row' : 'column', alignItems: isLaptop ? 'center' : 'flex-start', gap: space[6] }}>
+          <View style={{ width: 96, height: 96, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center', backgroundColor: 'rgba(255,255,255,0.12)' }}>
+            <Headphones size={48} color="#FFFFFF" aria-hidden />
+          </View>
+          <View style={{ flex: isLaptop ? 1 : undefined, gap: space[1] }}>
+            <Txt variant="small" color={MAROON.soft}>
+              {firstLabel}
+            </Txt>
+            <Txt variant="display" color="#FFFFFF" accessibilityRole="header" aria-level={2}>
+              {firstName}
+            </Txt>
+            <Txt color={MAROON.soft}>{fi >= 0 ? `Stop ${fi + 1} of ${p.title} · ${dur(fi)}` : 'Audio coming soon for this place'}</Txt>
+          </View>
+          {fi >= 0 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`${p.active && p.playing && p.index === fi ? 'Pause' : 'Play'} ${firstName}`}
+              onPress={() => play(fi)}
+              style={(s) => ({ height: 52, flexDirection: 'row', alignItems: 'center', gap: space[2], paddingHorizontal: space[6], borderRadius: radius.control, backgroundColor: (s as { hovered?: boolean }).hovered ? '#F3E8EC' : '#FFFFFF' })}
+            >
+              <MaroonPlay playing={p.active && p.playing && p.index === fi} size={28} label="" />
+              <Txt variant="h4" color={MAROON.to}>
+                {p.active && p.playing && p.index === fi ? 'Pause' : 'Play'}
               </Txt>
-              <Txt variant="small" tone="muted">
-                {p.title} · stop {resume.order} of {p.stops.length}
-              </Txt>
-            </View>
-            <Play size={22} color={colors.accent} aria-hidden />
-          </Pressable>
+            </Pressable>
+          )}
         </View>
-      )}
+      </MaroonFill>
 
+      {/* Every place, nearest first */}
       <View style={{ gap: space[3] }}>
-        <Txt variant="h3" accessibilityRole="header">
-          Walks
+        <Txt variant="h2" accessibilityRole="header">
+          Nearby, nearest first
         </Txt>
-        {shown.length === 0 ? (
-          <EmptyState title="No walk matches" message="Try another word, such as a place name." />
+        {places.status === 'error' ? (
+          <Txt tone="muted">Places can&apos;t be loaded right now.</Txt>
         ) : (
-          <CardGrid columns={isWide ? 3 : isLaptop ? 2 : 1}>
-            {shown.map((w) => (
-              <MediaCard
-                key={w.id}
-                title={w.title}
-                accessibilityLabel={`${w.title}, ${w.stops.length} stops`}
-                media={<RouteArt stops={w.stops} active={-1} height="100%" />}
-                footer={
-                  <View style={{ gap: space[3] }}>
-                    <SavedBadge source={source} saved={saved} />
-                    <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
-                      <Button label="Open walk" kind="neutral" onPress={() => onOpenWalk(w.id)} />
-                      <PlayButton playing={false} onPress={() => p.playWalk(0)} size={48} label={`Play ${w.title}`} />
-                    </View>
-                  </View>
-                }
-              >
-                <Txt tone="muted">
-                  {w.stops.length} stops · ~{Math.round(p.totalSeconds / 60)} min listening · ~{w.walkMin} min walking
-                </Txt>
-              </MediaCard>
-            ))}
-          </CardGrid>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: space[4], paddingBottom: space[2] }} accessibilityLabel="All places, nearest first">
+            {rail.map((a) => {
+              const i = stopIndex(a.id);
+              return <AudioCard key={a.id} title={a.name} duration={i >= 0 ? dur(i) : undefined} playing={p.active && p.playing && p.index === i} onPlay={i >= 0 ? () => play(i) : undefined} />;
+            })}
+          </ScrollView>
         )}
+      </View>
+
+      {/* The full walk */}
+      <View style={{ gap: space[3] }}>
+        <Txt variant="h2" accessibilityRole="header">
+          The full walk
+        </Txt>
+        <MaroonFill style={{ borderRadius: radius.card, padding: space[6], maxWidth: 840 }}>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: space[4] }}>
+            <Headphones size={28} color="#FFFFFF" aria-hidden />
+            <View style={{ flex: 1, minWidth: 200, gap: space[1] }}>
+              <Txt variant="h3" color="#FFFFFF">
+                {w.title}
+              </Txt>
+              <Txt variant="small" color={MAROON.soft}>
+                {w.stops.length} stops · ~{Math.round(p.totalSeconds / 60)} min listening · ~{w.walkMin} min walking
+              </Txt>
+            </View>
+            <Pressable accessibilityRole="link" onPress={() => onOpenWalk(w.id)} style={{ height: touch.min, justifyContent: 'center', paddingHorizontal: space[3], borderRadius: radius.control, borderWidth: 1, borderColor: 'rgba(255,255,255,0.6)' }}>
+              <Txt variant="bodyStrong" color="#FFFFFF">
+                Open walk
+              </Txt>
+            </Pressable>
+            <MaroonPlay playing={p.active && p.playing} label={p.active && p.playing ? 'Pause the walk' : 'Play the walk from stop 1'} onPress={() => (p.active ? p.toggle() : p.playWalk(0))} />
+          </View>
+        </MaroonFill>
+        <SavedBadge source={source} saved={saved} />
       </View>
     </Page>
   );
@@ -208,11 +223,11 @@ export function WalkScreen({ walkId, onBack }: { walkId: string; onBack: () => v
   return (
     <Page gap={space[5]}>
       <View style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[5], alignItems: isLaptop ? 'flex-end' : 'stretch' }}>
-        <View style={{ width: isLaptop ? 280 : '100%', aspectRatio: 16 / 9, borderRadius: radius['2xl'], overflow: 'hidden' }}>
-          <RouteArt stops={w.stops} active={p.active ? p.index : -1} height="100%" />
-        </View>
+        <MaroonFill style={{ width: isLaptop ? 280 : '100%', aspectRatio: 16 / 9, borderRadius: radius.card, alignItems: 'center', justifyContent: 'center' }}>
+          <Headphones size={56} color="#FFFFFF" aria-hidden />
+        </MaroonFill>
         <View style={{ flex: 1, gap: space[2] }}>
-          <Txt variant="eyebrow" color={colors.accent}>
+          <Txt variant="eyebrow" tone="muted">
             Audio walk
           </Txt>
           <Txt variant="display" accessibilityRole="header">

@@ -111,7 +111,26 @@ Each phase ends with typecheck, web build and existing tests green.
   behind (i); unverified places as a centred 2-column card grid with Directions. Mini player: X
   close, play/pause, next, expand chevron. TimeSelector is now one segmented bar; forecast method
   behind (i). Verified in headless Chrome (cluster -> zoom -> Napier selected, phone sheet).
-- Next: Phase 4 CrowdPulse.
+- Fix: the floating ticket button hides while a bottom sheet is open (shared useSheet / useSheetOpen
+  signal; Explore's phone sheet sets it). Checked at 390 px.
+- Phase 4 CrowdPulse: DONE. Equal-width place row (segmented, scrolls), large ring with the status
+  word + one sentence, equal-width time bar, big Quiet / Busy / Packed report buttons (privacy and
+  45-min expiry behind (i)), "More details" accordion (share of capacity, "how sure we are", level
+  rule in plain words, trend, entries). No data: "usually <level> around <time>" from the first
+  forecast hour that has a level (GET /api/v1/crowd/at), else "No live reading right now", plus
+  "Try demo data". Visitor wording avoids confidence / hysteresis / simulated history.
+  DEMO_AUTOSEED: EXPO_PUBLIC_DEMO_AUTOSEED=1 runs the demo scenario once per browser session when
+  no place has live data (scans flagged simulated by the BFF). Camera icon on reports: not added
+  (optional; a photo would never be uploaded, so it had no job).
+- Phase 5 Audio: DONE. First card = place last opened (session only, setRecentPlace) or the walk's
+  first stop ("Start here"; no geolocation, so never "nearest"). Rail of ALL places sorted by
+  straight-line distance from it, unverified coordinates last; walk stops play, others say "Audio
+  coming soon" (no invented scripts). One card design: maroon #7A1F3D -> #4A1228, white headphones,
+  name, duration. Full player: large cover with credit, title, scrubber (click / arrow keys /
+  adjustable), prev / play / next, gear popover (voice, speed, subtitles), subtitles and Up next in
+  collapsible panels. Audio options removed from Settings. Sidebar rail collapsed by default.
+  Checked at 1440 and 390 with the real walk file.
+- Next: Phase 6 Pass and scanner.
 
 ## Next
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report
