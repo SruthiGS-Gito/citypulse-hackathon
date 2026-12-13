@@ -1,36 +1,49 @@
 # CityPulse
 
-A city-pass app for Thiruvananthapuram: timed QR entry, live green/amber/red crowd levels, quieter places nearby, and an offline audio walk.
+**Built for Brief #08: City Museum Pass, Crowd Meter & Audio Walk App** (Agentic AI & Skills Hackathon, solo entry).
 
-**Built for Brief #08: City Museum Pass, Crowd Meter & Audio Walk App** (Agentic AI & Skills Hackathon).
+CityPulse is a web app (Expo / React Native Web) for visitors to Thiruvananthapuram's museums,
+palaces and gardens. It shows how busy each place is right now (Quiet / Busy / Packed), suggests a
+quieter place nearby, sells a timed entry pass with a signed, single-use QR code, and plays a short
+read-aloud audio walk. Crowd levels come from gate scans: an accepted scan is written to Postgres
+with an outbox row, Debezium (CDC) streams it through Redpanda, a worker updates occupancy in Redis,
+and the app picks up the new level within a few seconds (it polls every 3 s; there is no push).
 
-> Crowd values are **SIMULATED**. Most coordinates and all capacities are **ILLUSTRATIVE**. See `docs/SOURCES.md`.
+> **Crowd data is simulated.** Scans come from the built-in simulator or the demo staff scanner.
+> Most coordinates and all capacities are illustrative. Details: `docs/SOURCES.md`, `docs/DATA-SOURCES.md`.
 
-## Layout
-| Path | What |
-|---|---|
-| `apps/shell` | Expo app (web + iOS + Android, Expo Router). Hosts the MFEs; sidebar on laptop, bottom tabs on phone |
-| `apps/mfe-crowd-map` | Crowd & Map MFE (Home, Explore) |
-| `apps/mfe-wallet` | Wallet MFE (Pass) |
-| `apps/mfe-audio-guide` | Audio Guide MFE |
-| `packages/shared` | Design tokens, theme, BFF client, UI primitives |
-| `bff` | Python FastAPI Backend-for-Frontend |
-| `services` | Python workers (occupancy worker, scan simulator, outbox relay) |
-| `infra` | docker-compose (Postgres, MongoDB, Redis, Redpanda) |
-| `docs` | SPEC, DESIGN, DECISIONS, SOURCES |
+## The 10 scored items: where to find them
 
-## How to run the demo
+| # | Item | Where |
+|---|---|---|
+| 1 | Cross-platform UI (Expo / RN Web) | `apps/shell` (Expo Router shell: icon rail on laptop, bottom tabs on phone); `packages/shared` (tokens, UI). Checked at 390, 768 and 1440 px |
+| 2 | Three MFEs behind a BFF | `apps/mfe-wallet` (Pass), `apps/mfe-crowd-map` (Home, Explore, CrowdPulse), `apps/mfe-audio-guide` (Audio). MFEs import only `@citypulse/shared`; the shell composes them |
+| 3 | BFF REST API | `bff/app/main.py` (FastAPI, `/api/v1/...`); live API docs at http://localhost:4000/docs |
+| 4 | Redis cache | Cache-aside for content in `bff/app/content.py` (`X-Cache: HIT/MISS` header); Redis also holds occupancy, rate-limit buckets and visitor reports |
+| 5 | Postgres + MongoDB | Postgres: passes, scans, outbox (`bff/app/tickets.py`, `infra/postgres/`). MongoDB: attractions and audio stops (`bff/app/content.py`, `bff/app/seed_mongo.py`) |
+| 6 | Event streaming + CDC on gate scans | Debezium outbox connector `infra/debezium/outbox-connector.json` → Redpanda → `services/occupancy-worker` (sliding window, hysteresis, idempotent per event) |
+| 7 | Code review + security scans in CI | `.github/workflows/ci.yml`: ruff, pytest, typecheck, web build, pip-audit, npm audit, Bandit, gitleaks, promtool; CodeQL only while the repo is public. Seeded demo issue: `ci-demo/` and `docs/CI-DEMO.md` |
+| 8 | Logging, metrics, alert | JSON logs with request ids (`bff/app/obs.py`), Prometheus `/metrics` (`bff/app/metrics.py`), alert rules `ScanLatencyP95High` and `NoCrowdData` in `infra/prometheus/alerts.yml`, what to do: `docs/RUNBOOK.md` |
+| 9 | Scaling strategy (slides) | **Not in the repo yet.** `docs/slides/` holds only a README; notes so far in `docs/ARCHITECTURE.md` and `docs/ROADMAP.md` |
+| 10 | Legacy Java/SOAP reconciliation (slides) | **Not in the repo yet.** Scope is recorded in `docs/DECISIONS.md` (nightly reconciliation of daily entry counts) |
 
-All data in the demo is simulated and labelled as such. From the repo root, one terminal each:
+Architecture on one page: `docs/ARCHITECTURE.md`. Every decision in plain words: `docs/DECISIONS.md`.
+
+## How to start it
+
+From the repo root, one terminal each. One-time setup: `.env` needs `QR_SIGNING_SECRET` and
+`GATE_API_KEY` (32+ characters) plus the database passwords, and `apps/shell/.env.local` needs
+`EXPO_PUBLIC_DEMO_GATE_KEY` (the same value as `GATE_API_KEY`). Templates: `.env.example`,
+`apps/shell/.env.example`.
 
 ```bash
 # 1. Infrastructure: Postgres, MongoDB, Redis, Redpanda, Debezium Connect, Prometheus
 docker compose --env-file .env -f infra/docker-compose.yml up -d
-# first run only (fresh volumes): register CDC and seed Mongo
+#    first run only (fresh volumes): register CDC and seed Mongo
 curl -X POST -H "Content-Type: application/json" --data @infra/debezium/outbox-connector.json http://127.0.0.1:8083/connectors
 cd bff && ../hackathon-env/Scripts/python -m app.seed_mongo && cd ..
 
-# 2. BFF (http://localhost:4000, Prometheus metrics at /metrics)
+# 2. BFF (http://localhost:4000)
 cd bff && ../hackathon-env/Scripts/python -m uvicorn app.main:app --reload --port 4000
 
 # 3. Occupancy worker (Redpanda -> Redis)
@@ -40,30 +53,50 @@ cd services/occupancy-worker && ../../hackathon-env/Scripts/python -m worker.mai
 cd apps/shell && npx expo start --web
 ```
 
-One-time: `.env` needs `QR_SIGNING_SECRET` and `GATE_API_KEY` (32+ characters), and
-`apps/shell/.env.local` needs `EXPO_PUBLIC_DEMO_GATE_KEY` (the same value as `GATE_API_KEY`).
-Templates: `.env.example`, `apps/shell/.env.example`.
+**Demo click path** (the demo tools are in the profile menu, top right):
+1. **Profile menu → Run demo scenario.** Within a few seconds some places turn Quiet, Busy or
+   Packed (simulated entries through the real scan → Postgres → CDC → Redpanda → worker → Redis path).
+2. **Explore:** tap a pin; the card offers Listen (audio walk), Directions and Book pass.
+3. **Pass:** search for a place, pick a time, **Demo payment**. A real, refreshing QR code appears.
+4. **Profile menu → Staff scanner:** tap the booked pass under **Use a booked pass**. A green
+   **Accepted** shows the latency and the crowd meter moves. A pasted fake code shows a red **Rejected**.
+5. **Profile menu → System Intelligence:** pipeline timing, cache HIT/MISS, alert states.
+   **Reset demo** clears the simulated crowd state.
 
-**Click path:**
-1. **Demo tools → System Intelligence → Run demo scenario.** Within a few seconds four places
-   turn Low, Moderate and High (simulated entries through the real scan → Postgres → CDC →
-   Redpanda → worker → Redis path); the rest stay "No recent data". The Alerts card shows the
-   Prometheus rules (OK / Pending / Firing).
-2. **Explore:** every pin shows its name and crowd word; the dotted line is the audio walk.
-3. **CityPass:** pick a place and the current slot, **Demo payment**, and a real QR appears.
-4. **Demo tools → Gate Scanner:** pick that pass, **Scan ticket** shows Accepted with its latency;
-   scan again for `ALREADY_USED`. The live meter moves.
-5. **Home:** the CrowdPulse card and map reflect the change; **Show my QR** is one tap away.
-6. **Reset demo** (System Intelligence, tap twice) clears Redis crowd state for a clean start.
+## What is simulated
 
-**Proofs on System Intelligence** (demo, all labelled):
-- **Pipeline time:** scan accepted → crowd level updated, from real timestamps.
-- **Cache demo:** cold MISS vs warm HIT timing, plus hit ratios. `curl -i http://localhost:4000/api/v1/attractions` shows `X-Cache` and `X-Response-Ms`.
-- **Slow gate:** turn it on, then *Send 40 simulated scans*. The p95 alert goes Pending, then Firing about a minute later. *Restore* turns it off.
+- All crowd levels in the demo: simulated scans (simulator, demo scenario, rush) and the demo
+  staff scanner. Simulated entries are flagged `simulated` end to end, and the app shows a
+  "Demo data" chip.
+- "Earlier today" uses simulated history; "+1 h to +3 h" is a simple projection from that history,
+  not a forecasting model.
+- Payment is a demo button: ₹0, no card details.
+- Audio is read aloud by the device's own voice from draft scripts (not recordings, not yet reviewed).
+- Visitor crowd reports are real input but are shown separately and expire after 45 minutes.
 
-Monitoring: Prometheus at http://127.0.0.1:9090 (alert rules in `infra/prometheus/alerts.yml`).
-Architecture in one page: `docs/ARCHITECTURE.md`.
-CI security-scan demo: `docs/CI-DEMO.md`.
+## What is not built
+
+- Admin console, sign-up / accounts (everyone is a guest with a random device id)
+- A real forecasting model; opening hours and events data
+- Native phone builds (the code is Expo, but only the web build is tested)
+- Real deployment (everything runs on one machine)
+- The slides for items 9 and 10
+- `services/scan-simulator` and `services/outbox-relay` are README stubs: the simulator lives in
+  the BFF (`bff/app/sources/simulator.py`, `bff/app/demo.py`), and real CDC made the relay fallback unnecessary
+- Malayalam audio (shown as "Coming soon"); camera QR scanning is untested (needs a browser with BarcodeDetector)
+
+## Layout
+| Path | What |
+|---|---|
+| `apps/shell` | Expo app shell (Expo Router). Hosts the MFEs |
+| `apps/mfe-crowd-map` | Crowd & Map MFE (Home, Explore, CrowdPulse) |
+| `apps/mfe-wallet` | Wallet MFE (Pass) |
+| `apps/mfe-audio-guide` | Audio Guide MFE |
+| `packages/shared` | Design tokens, theme, BFF client, UI primitives |
+| `bff` | Python FastAPI Backend-for-Frontend |
+| `services/occupancy-worker` | Python worker: Redpanda -> Redis occupancy |
+| `infra` | docker-compose, Debezium connector, Postgres migrations, Prometheus rules |
+| `docs` | SPEC, ARCHITECTURE, DECISIONS, DESIGN, SOURCES, DATA-SOURCES, RUNBOOK, PROGRESS |
 
 ## Run locally (no Docker needed yet)
 

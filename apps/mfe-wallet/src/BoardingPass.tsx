@@ -7,7 +7,6 @@ import {
   ApiError,
   crowd,
   crowdNoData,
-  glassBlur,
   istDay,
   istTime,
   palette,
@@ -117,23 +116,22 @@ export function BoardingPass({
     }
   };
 
+  const startsIn = Date.parse(pass.slotStart) - now;
+  const countdown =
+    state !== 'valid'
+      ? null
+      : startsIn > 0
+        ? `Starts in ${fmtDuration(startsIn)}`
+        : `Ends in ${fmtDuration(Date.parse(pass.slotEnd) - now)}`;
+
   return (
     <View
       accessibilityLabel={`City pass for ${attractionName}, ${tone.label}`}
-      style={[
-        {
-          borderRadius: radius['2xl'],
-          overflow: 'hidden',
-          borderWidth: 1,
-          borderColor: colors.glassBorder,
-          backgroundColor: colors.glass,
-        },
-        glassBlur(),
-      ]}
+      style={{ borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}
     >
-      {/* Compact header: brand + status, place, slot. The QR comes right after. */}
-      <View style={{ paddingHorizontal: space[5], paddingTop: space[4], gap: space[1] }}>
-        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+      {/* Top: status and the QR */}
+      <View style={{ padding: space[6], gap: space[4], alignItems: 'center' }}>
+        <View style={{ alignSelf: 'stretch', flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
           <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
             <Activity size={18} color={colors.accent} aria-hidden />
             <Txt variant="small" color={colors.accent} style={{ letterSpacing: 2, fontWeight: '700' }}>
@@ -143,7 +141,7 @@ export function BoardingPass({
           <View
             accessibilityRole="text"
             accessibilityLabel={`Pass status: ${tone.label}`}
-            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1.5], paddingHorizontal: space[2.5], paddingVertical: 4, borderRadius: radius.full, backgroundColor: tone.b.bg, borderWidth: 1, borderColor: tone.b.border }}
+            style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], height: 28, paddingHorizontal: space[3], borderRadius: radius.full, backgroundColor: tone.b.bg, borderWidth: 1, borderColor: tone.b.border }}
           >
             <StatusIcon size={14} color={tone.b.text} aria-hidden />
             <Txt variant="small" color={tone.b.text} style={{ fontWeight: '700' }}>
@@ -151,77 +149,77 @@ export function BoardingPass({
             </Txt>
           </View>
         </View>
+
+        {live && qr && (
+          <View
+            accessible
+            accessibilityLabel="QR code for this pass. Show it at the gate."
+            style={{ padding: space[4], backgroundColor: palette.white, borderRadius: radius.control, opacity: tokenDead ? 0.25 : 1 }}
+          >
+            <QRCode value={qr.token} size={232} level="M" bgColor={palette.white} fgColor={palette.navy[950]} />
+          </View>
+        )}
+        {live && !qr && !offline && <View style={{ width: 264, height: 264, borderRadius: radius.control, backgroundColor: colors.surfaceMuted }} accessibilityLabel="Loading QR code" />}
+        {!live && (
+          <View style={{ width: 264, height: 160, borderRadius: radius.control, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.surfaceMuted, padding: space[4] }}>
+            <Txt tone="muted" style={{ textAlign: 'center' }}>
+              {state === 'used' ? 'Scanned at the gate. Enjoy your visit.' : state === 'expired' ? 'This slot has ended.' : 'This pass was cancelled.'}
+            </Txt>
+          </View>
+        )}
+
+        {live && offline && (
+          <View accessibilityRole="alert" style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', padding: space[3], borderRadius: radius.control, backgroundColor: colors.dangerSurface }}>
+            <WifiOff size={16} color={colors.danger} aria-hidden />
+            <Txt variant="small" tone="danger">
+              Offline: can&apos;t refresh the code. {qr ? 'The last code may expire.' : 'Reconnect to show your code.'}
+            </Txt>
+          </View>
+        )}
+        {live && qr && (
+          <Txt variant="small" tone={tokenDead ? 'danger' : 'muted'} accessibilityLiveRegion="polite">
+            {tokenDead ? 'Code expired, refreshing…' : `New code in ${offline ? expiresIn : refreshIn} s`}
+          </Txt>
+        )}
+      </View>
+
+      {/* Perforation */}
+      <View aria-hidden style={{ height: 24, justifyContent: 'center' }}>
+        <View style={{ marginHorizontal: space[4], borderTopWidth: 2, borderStyle: 'dashed', borderColor: colors.border }} />
+        <View style={{ position: 'absolute', left: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
+        <View style={{ position: 'absolute', right: -12, width: 24, height: 24, borderRadius: 12, backgroundColor: colors.background, borderWidth: 1, borderColor: colors.border }} />
+      </View>
+
+      {/* Stub: place, slot, countdown */}
+      <View style={{ padding: space[6], paddingTop: space[4], gap: space[1] }}>
         <Txt variant="h3" accessibilityRole="header">
           {attractionName}
         </Txt>
         <Txt tone="muted">
           {istDay(pass.slotStart)} · {istTime(pass.slotStart)}–{istTime(pass.slotEnd)} IST
         </Txt>
-      </View>
-
-      <View style={{ padding: space[5], gap: space[4], alignItems: 'center' }}>
-        {live && qr && (
-          <View
-            accessible
-            accessibilityLabel="QR code for this pass. Show it at the gate."
-            style={{
-              padding: space[4],
-              backgroundColor: palette.white, // QR needs dark-on-light with a quiet zone, in both themes
-              borderRadius: radius.xl,
-              opacity: tokenDead ? 0.25 : 1,
-            }}
-          >
-            <QRCode value={qr.token} size={232} level="M" bgColor={palette.white} fgColor={palette.navy[950]} />
-          </View>
-        )}
-        {live && !qr && !offline && (
-          <View style={{ width: 264, height: 264, borderRadius: radius.xl, backgroundColor: colors.surfaceMuted }} accessibilityLabel="Loading QR code" />
-        )}
-
-        {live && offline && (
-          <View
-            accessibilityRole="alert"
-            style={{ flexDirection: 'row', gap: space[2], alignItems: 'center', padding: space[3], borderRadius: radius.lg, backgroundColor: colors.dangerSurface }}
-          >
-            <WifiOff size={16} color={colors.danger} aria-hidden />
-            <Txt variant="small" tone="danger">
-              Offline: can't refresh the QR. {qr ? 'The last code may expire.' : 'Reconnect to show your code.'}
+        {countdown && (
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[1], marginTop: space[2] }}>
+            <Clock size={16} color={colors.accent} aria-hidden />
+            <Txt variant="bodyStrong" color={colors.accent}>
+              {countdown}
             </Txt>
           </View>
         )}
-
-        {live && qr && (
-          <View style={{ alignItems: 'center', gap: space[1] }}>
-            <Txt variant="small" tone={tokenDead ? 'danger' : 'muted'}>
-              {tokenDead ? 'Code expired, refreshing…' : `Code expires in ${expiresIn} s`}
-              {!offline && !tokenDead ? ` · refreshes in ${refreshIn} s` : ''}
-            </Txt>
-            {now < entryOpens && (
-              <Txt variant="small" tone="subtle">
-                Gate opens at {istTime(entryOpens)} IST (15 min before your slot)
-              </Txt>
-            )}
-          </View>
+        {live && now < entryOpens && (
+          <Txt variant="small" tone="muted">
+            Gate opens at {istTime(entryOpens)} IST
+          </Txt>
         )}
-
-        {state === 'used' && <Txt tone="muted">Scanned at the gate. Enjoy your visit.</Txt>}
-        {state === 'expired' && <Txt tone="muted">This slot has ended. Book a new time below.</Txt>}
-        {state === 'cancelled' && <Txt tone="muted">This pass was cancelled.</Txt>}
-
-        <View style={{ alignSelf: 'stretch', flexDirection: 'row', justifyContent: 'space-between', flexWrap: 'wrap', gap: space[2] }}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: space[2], marginTop: space[2] }}>
           <Txt variant="small" tone="subtle">
-            {pass.payment.ref} · ₹{(pass.payment.amountPaise / 100).toFixed(0)} · demo payment
+            {pass.payment.ref} · demo payment
           </Txt>
           {live && qr && Platform.OS === 'web' && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Copy pass token for the demo gate scanner"
-              onPress={copy}
-              style={{ flexDirection: 'row', gap: space[1], alignItems: 'center', minHeight: 44 }}
-            >
+            <Pressable accessibilityRole="button" accessibilityLabel="Copy pass code for the demo gate scanner" onPress={copy} style={{ flexDirection: 'row', gap: space[1], alignItems: 'center', minHeight: 44 }}>
               <Copy size={14} color={colors.textMuted} aria-hidden />
               <Txt variant="small" tone="muted">
-                {copied ? 'Copied' : 'Copy token (demo)'}
+                {copied ? 'Copied' : 'Copy code (demo)'}
               </Txt>
             </Pressable>
           )}
@@ -229,4 +227,12 @@ export function BoardingPass({
       </View>
     </View>
   );
+}
+
+function fmtDuration(ms: number): string {
+  const min = Math.max(0, Math.round(ms / 60_000));
+  if (min < 1) return 'under a minute';
+  if (min < 60) return `${min} min`;
+  const h = Math.floor(min / 60);
+  return `${h} h ${min % 60} min`;
 }

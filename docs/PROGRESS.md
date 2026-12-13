@@ -130,7 +130,44 @@ Each phase ends with typecheck, web build and existing tests green.
   adjustable), prev / play / next, gear popover (voice, speed, subtitles), subtitles and Up next in
   collapsible panels. Audio options removed from Settings. Sidebar rail collapsed by default.
   Checked at 1440 and 390 with the real walk file.
-- Next: Phase 6 Pass and scanner.
+- Phase 6 Pass and scanner: DONE. Pass: ticket card with the QR first, perforation, place, slot,
+  "Starts in / Ends in" countdown and "New code in N s"; with no pass, a 3-step booking (place,
+  equal-width time segments, demo payment). Staff scanner: camera viewfinder via BarcodeDetector
+  (only where the browser has it; camera starts on a button press, frames stay in the browser),
+  paste-a-code fallback, one-tap "Use a booked pass" (scans at that pass's own gate), big green
+  Accepted / red Rejected with reason and latency, live crowd meter below, rush folded away.
+  Verified end to end in a browser against the running BFF (13 Dec, 12:48 IST): booked Napier
+  12:00-13:00 -> one-tap scan -> "Accepted, Admitted to Napier Museum, 95 ms round trip, server
+  73.7 ms"; meter went 270 -> 271 of 300. Pasted "hello-not-a-pass" -> "Rejected, Not a CityPulse
+  code, 74 ms". This Chrome on Windows has no BarcodeDetector, so the camera path showed its
+  fallback message and was NOT exercised; it is untested.
+- CI test fix: DONE. test_rush_refuses_when_simulator_disabled used the real Redis (rate limiter),
+  the real content loader (Mongo / Redis cache) and DEMO_TOOLS from the environment, so it could get
+  503, 404 or 429 depending on what was running. Now hermetic: test content with the test venue,
+  an always-allow limiter, a Redis stand-in that fails if touched, DEMO_TOOLS forced on, ingest
+  spied. It asserts exactly 409 SOURCE_DISABLED and that nothing was ingested. Checked with Redis
+  pointed at a dead port, DEMO_TOOLS=false and a dead Mongo URL: passes. Full suite with the stack
+  running: 122 passed; ruff clean. Not yet confirmed on GitHub Actions (needs a push).
+- Booking search box and dropdown: DONE. Step 1 "Place" is now a combobox (PlacePicker): type to
+  filter by name, category or verified tag (accent-insensitive, every word must match), dropdown
+  of matches with category and "day trip", arrow keys / Enter / Escape, clear (X) button, "No place
+  matches" message, ARIA combobox + listbox + aria-activedescendant. The dropdown overlays steps 2-3.
+  Text fields now show one focus ring on the field box instead of two. Checked in the browser at
+  390 and 1440: "pal" -> 3 palaces, ArrowDown + Enter picked Koyikkal Palace, "beach" -> Shanghumukham
+  Beach, Escape closes, "zzz" shows the no-match message.
+- Skipped on request: Phase 7 (Settings, Help, Profile) and Phase 8 (QA).
+- Final judge pass (13 Dec, ~13:25 IST), run in headless Chrome against the live dev server
+  (localhost:8081) and the running BFF; no code changes were needed:
+  1. Landing loads: headline, "Get started", photo credit. 2. Home shows "Best right now"
+  (Napier Museum, Quiet). 3. Explore: cluster "4 places" opens, Napier pin opens the side card,
+  Listen starts the mini player ("Playing", speech "start" event). Note: a scripted JS click is
+  not a user gesture, so speech stays paused; a real click plays. 4. CrowdPulse shows Quiet / Busy /
+  Packed. 5. Booked Sree Chitra 13:00-14:00 via the search box -> scanner one-tap "Accepted"
+  (131 ms, meter 0 -> 1 of 120); pasted "v1.fake.token" -> "Rejected, Not a CityPulse code".
+  6. docs/DATA-SOURCES.md and docs/RUNBOOK.md exist.
+  Decision: the camera (BarcodeDetector) path stays untested on this Windows Chrome; demo uses
+  one-tap or paste.
+- Next: wait for the user.
 
 ## Next
 - Start Docker, then run the integration tests and click through CrowdPulse, CityPass and Report

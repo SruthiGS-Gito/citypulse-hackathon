@@ -38,6 +38,8 @@ function GlobalStyles() {
     [role="radio"]:focus-visible, [role="menuitem"]:focus-visible, a:focus-visible {
       outline: 3px solid ${colors.focusRing} !important; outline-offset: 2px !important;
     }
+    /* A text input shows the ring on its field box (its parent), not twice. */
+    div:has(> input:focus-visible) > input:focus-visible { outline: none !important; }
     div:has(> input:focus-visible) { outline: 3px solid ${colors.focusRing}; outline-offset: 2px; }
     /* Thin themed scrollbars. */
     * { scrollbar-width: thin; scrollbar-color: ${colors.borderStrong} transparent; }

@@ -1,24 +1,35 @@
-import { CircleCheck, CircleX, ScanLine, Users } from 'lucide-react-native';
-import { useState } from 'react';
-import { TextInput, View } from 'react-native';
+import { CircleCheck, CircleX, ScanLine, Ticket, Users } from 'lucide-react-native';
+import { useRef, useState } from 'react';
+import { Pressable, TextInput, View } from 'react-native';
 import {
   api,
   ApiError,
   Button,
   crowd,
-  GlassCard,
-  Chip,
   CrowdMeter,
+  Disclosure,
   ErrorState,
+  InfoButton,
   istTime,
   LoadingSkeleton,
   radius,
+  Segmented,
   space,
   Txt,
+  useBreakpoint,
   usePolling,
   useRequest,
   useTheme,
 } from '@citypulse/shared';
+import { cameraScanSupported, Viewfinder } from './Viewfinder';
+
+/** Short display name for the gate selector (same rule as the crowd screens). */
+const shortName = (n: string) =>
+  n
+    .replace(/^Thiruvananthapuram /, '')
+    .replace(' Museum of History and Heritage', ' Museum')
+    .replace(' Science and Technology Museum', ' Science Museum')
+    .replace(' Palace Museum', ' Palace');
 
 /**
  * Demo gate key, from apps/shell/.env.local (git-ignored; see apps/shell/.env.example).
@@ -53,225 +64,290 @@ const REASON_TEXT: Record<string, string> = {
   NETWORK: "Can't reach the CityPulse server",
 };
 
+interface Result extends LogEntry {
+  place: string;
+}
+
 export function GateScanner() {
   const { colors, name } = useTheme();
+  const { isLaptop } = useBreakpoint();
   const attractions = useRequest((s) => api.attractions(s), []);
-  const [venue, setVenue] = useState('sree-chitra-art-gallery');
+  const [venue, setVenue] = useState('napier-museum');
   const live = usePolling((s) => api.attraction(venue, s), 3000, [venue]);
   const passes = usePolling((s) => api.myPasses(s), 5000, []);
   const [token, setToken] = useState('');
-  const [busy, setBusy] = useState<'scan' | 'rush' | 'pick' | null>(null);
-  const [log, setLog] = useState<LogEntry[]>([]);
+  const [busy, setBusy] = useState<'scan' | 'rush' | null>(null);
+  const [log, setLog] = useState<Result[]>([]);
+  const lastCamera = useRef<{ raw: string; at: number }>({ raw: '', at: 0 });
 
-  const add = (e: LogEntry) => setLog((l) => [e, ...l].slice(0, 8));
   const names = new Map(attractions.status === 'success' ? attractions.data.map((a) => [a.id, a.name]) : []);
-  const bookable = passes.status === 'success' ? passes.data.filter((p) => p.status === 'booked') : [];
+  const bookable = passes.status === 'success' ? passes.data.filter((p) => p.status === 'booked' && Date.parse(p.slotEnd) > Date.now()) : [];
+  const add = (e: Result) => setLog((l) => [e, ...l].slice(0, 6));
 
   if (!GATE_KEY) {
     return (
       <ErrorState
         title="Gate key not configured"
-        message={
-          'Create apps/shell/.env.local (git-ignored) with EXPO_PUBLIC_DEMO_GATE_KEY set to the same value as ' +
-          'GATE_API_KEY in the repo .env, then restart "npx expo start --web".'
-        }
+        message={'Create apps/shell/.env.local (git-ignored) with EXPO_PUBLIC_DEMO_GATE_KEY set to the same value as GATE_API_KEY in the repo .env, then restart "npx expo start --web".'}
       />
     );
   }
 
-  const pick = async (passId: string) => {
-    setBusy('pick');
-    try {
-      setToken((await api.qr(passId)).token);
-    } catch (e) {
-      const code = e instanceof ApiError ? e.code : 'NETWORK';
-      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? 'Could not load the pass code', roundTripMs: 0, simulated: false });
-    } finally {
-      setBusy(null);
-    }
-  };
-
-  const scan = async () => {
+  /** Send one code to the real scan endpoint for the given gate. */
+  const scan = async (raw: string, gateVenue = venue) => {
+    const t = raw.trim();
+    if (!t) return;
     setBusy('scan');
+    const place = names.get(gateVenue) ?? gateVenue;
     const t0 = performance.now();
     try {
-      const r = await api.scan({ token: token.trim(), gateId: GATE_ID, attractionId: venue, simulated: false }, GATE_KEY);
-      add({ at: Date.now(), ok: true, code: 'ADMITTED', message: `Admitted to ${names.get(r.attractionId) ?? r.attractionId}`, roundTripMs: performance.now() - t0, serverMs: r.serverMs, simulated: false });
+      const r = await api.scan({ token: t, gateId: GATE_ID, attractionId: gateVenue, simulated: false }, GATE_KEY);
+      add({ at: Date.now(), ok: true, code: 'ADMITTED', message: `Admitted to ${names.get(r.attractionId) ?? r.attractionId}`, roundTripMs: performance.now() - t0, serverMs: r.serverMs, simulated: false, place });
       setToken('');
       live.reload();
       passes.reload();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'NETWORK';
-      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? (e as Error).message, roundTripMs: performance.now() - t0, simulated: false });
+      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? (e as Error).message, roundTripMs: performance.now() - t0, simulated: false, place });
     } finally {
       setBusy(null);
     }
   };
 
+  /** One tap: fetch the booked pass's current code and scan it at that pass's own gate. */
+  const scanBooked = async (passId: string, attractionId: string) => {
+    setVenue(attractionId);
+    setBusy('scan');
+    try {
+      const { token: t } = await api.qr(passId);
+      await scan(t, attractionId);
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : 'NETWORK';
+      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? 'Could not load the pass code', roundTripMs: 0, simulated: false, place: names.get(attractionId) ?? attractionId });
+      setBusy(null);
+    }
+  };
+
+  /** Camera: ignore the same code seen again within 3 s, and anything while a scan is running. */
+  const onCamera = (raw: string) => {
+    const now = Date.now();
+    if (busy || (raw === lastCamera.current.raw && now - lastCamera.current.at < 3000)) return;
+    lastCamera.current = { raw, at: now };
+    void scan(raw);
+  };
+
   const capacity = live.status === 'success' ? live.data.capacity : 0;
   const occupancy = live.status === 'success' ? (live.data.crowd.occupancy ?? 0) : 0;
   const toJustBelowAmber = Math.max(1, Math.min(200, Math.ceil(UP_AMBER * capacity) - 1 - occupancy));
-
   const rush = async (count: number) => {
     setBusy('rush');
     const t0 = performance.now();
     try {
       const r = await api.rush({ attractionId: venue, count, gateId: 'sim-gate' }, GATE_KEY);
-      add({ at: Date.now(), ok: true, code: 'SIMULATED_RUSH', message: `${r.admitted} simulated entries admitted`, roundTripMs: performance.now() - t0, serverMs: r.serverMs, simulated: true });
+      add({ at: Date.now(), ok: true, code: 'SIMULATED_RUSH', message: `${r.admitted} simulated entries admitted`, roundTripMs: performance.now() - t0, serverMs: r.serverMs, simulated: true, place: names.get(venue) ?? venue });
       live.reload();
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'NETWORK';
-      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? (e as Error).message, roundTripMs: performance.now() - t0, simulated: true });
+      add({ at: Date.now(), ok: false, code, message: REASON_TEXT[code] ?? (e as Error).message, roundTripMs: performance.now() - t0, simulated: true, place: names.get(venue) ?? venue });
     } finally {
       setBusy(null);
     }
   };
 
   const ok = crowd.green.badge[name];
-  return (
-    <View style={{ gap: space[6], maxWidth: 960, width: '100%', alignSelf: 'center' }}>
-      <View>
-        <Txt variant="eyebrow" color={colors.demo}>
-          Demo tools
+  const last = log[0];
+  const card = { gap: space[4], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface } as const;
+
+  const input = (
+    <View style={card}>
+      <Txt variant="h3" accessibilityRole="header">
+        Scan a pass
+      </Txt>
+      {cameraScanSupported() ? (
+        <Viewfinder onCode={onCamera} paused={busy !== null} />
+      ) : (
+        <Txt variant="small" tone="muted">
+          This browser can&apos;t read QR codes from the camera. Use a booked pass below, or paste a code.
         </Txt>
-        <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[3], marginTop: space[1] }}>
-          <ScanLine size={30} color={colors.demo} aria-hidden />
-          <Txt variant="display" accessibilityRole="header">
-            Gate Scanner
+      )}
+
+      <View style={{ gap: space[2] }}>
+        <Txt variant="h4" nativeID="booked-label">
+          Use a booked pass
+        </Txt>
+        {passes.status === 'loading' && <LoadingSkeleton blocks={[44]} />}
+        {passes.status === 'success' && bookable.length === 0 && (
+          <Txt variant="small" tone="muted">
+            No booked passes in this browser. Book one on the Pass page first.
           </Txt>
+        )}
+        <View accessibilityLabelledBy="booked-label" style={{ gap: space[2] }}>
+          {bookable.slice(0, 5).map((p) => (
+            <Pressable
+              key={p.passId}
+              accessibilityRole="button"
+              accessibilityLabel={`Scan pass for ${names.get(p.attractionId) ?? p.attractionId}, ${istTime(p.slotStart)}`}
+              disabled={busy !== null}
+              onPress={() => scanBooked(p.passId, p.attractionId)}
+              style={(st) => ({
+                minHeight: 52,
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: space[3],
+                paddingHorizontal: space[4],
+                borderRadius: radius.control,
+                borderWidth: 1,
+                borderColor: colors.border,
+                backgroundColor: (st as { hovered?: boolean }).hovered ? colors.surfaceMuted : 'transparent',
+                opacity: busy ? 0.6 : 1,
+              })}
+            >
+              <Ticket size={18} color={colors.accent} aria-hidden />
+              <Txt variant="bodyStrong" numberOfLines={1} style={{ flex: 1 }}>
+                {names.get(p.attractionId) ?? p.attractionId}
+              </Txt>
+              <Txt variant="small" tone="muted">
+                {istTime(p.slotStart)}
+              </Txt>
+              <ScanLine size={18} color={colors.textMuted} aria-hidden />
+            </Pressable>
+          ))}
         </View>
-        <Txt tone="muted">
-          Calls the real POST /api/v1/scans. Accepted scans go Postgres → CDC → Redpanda → worker → Redis, and the meter
-          below updates within a few seconds.
+      </View>
+
+      <Disclosure title="Paste a code" hint="For a code copied from the Pass page">
+        <View style={{ gap: space[3] }}>
+          <TextInput
+            accessibilityLabel="Pass code"
+            value={token}
+            onChangeText={setToken}
+            autoCapitalize="none"
+            autoCorrect={false}
+            multiline
+            placeholder="v1.…"
+            placeholderTextColor={colors.textSubtle}
+            style={{ minHeight: 72, borderWidth: 1, borderColor: colors.borderStrong, borderRadius: radius.control, padding: space[3], color: colors.text, backgroundColor: colors.surfaceMuted, fontFamily: 'monospace', fontSize: 12 }}
+          />
+          <Button label="Scan code" icon={<ScanLine size={18} color={colors.onPrimary} />} onPress={() => scan(token)} loading={busy === 'scan'} disabled={!token.trim() || busy !== null} />
+        </View>
+      </Disclosure>
+    </View>
+  );
+
+  const output = (
+    <View style={{ gap: space[4] }}>
+      <View
+        accessibilityLiveRegion="assertive"
+        accessibilityLabel={last ? `${last.ok ? 'Accepted' : 'Rejected'}: ${last.message}` : 'Waiting for a scan'}
+        style={{
+          minHeight: 200,
+          padding: space[6],
+          borderRadius: radius.card,
+          alignItems: 'center',
+          justifyContent: 'center',
+          gap: space[2],
+          borderWidth: 2,
+          borderColor: !last ? colors.border : last.ok ? ok.border : colors.danger,
+          backgroundColor: !last ? colors.surface : last.ok ? ok.bg : colors.dangerSurface,
+        }}
+      >
+        {busy === 'scan' ? (
+          <Txt variant="h3" tone="muted">
+            Checking…
+          </Txt>
+        ) : !last ? (
+          <>
+            <ScanLine size={40} color={colors.textSubtle} aria-hidden />
+            <Txt variant="h3" tone="muted">
+              Waiting for a scan
+            </Txt>
+          </>
+        ) : (
+          <>
+            {last.ok ? <CircleCheck size={56} color={ok.text} aria-hidden /> : <CircleX size={56} color={colors.danger} aria-hidden />}
+            <Txt variant="display" color={last.ok ? ok.text : colors.danger}>
+              {last.ok ? 'Accepted' : 'Rejected'}
+            </Txt>
+            <Txt variant="bodyStrong" color={last.ok ? ok.text : colors.text} style={{ textAlign: 'center' }}>
+              {last.message}
+              {last.simulated ? ' (simulated)' : ''}
+            </Txt>
+            <Txt variant="small" color={last.ok ? ok.text : colors.text}>
+              {Math.round(last.roundTripMs)} ms round trip{last.serverMs !== undefined ? ` · server ${last.serverMs} ms` : ''}
+            </Txt>
+          </>
+        )}
+      </View>
+
+      <View style={card}>
+        <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: space[2] }}>
+          <Txt variant="h3" accessibilityRole="header" numberOfLines={1} style={{ flexShrink: 1 }}>
+            Crowd at {names.get(venue) ?? venue}
+          </Txt>
+          <InfoButton label="How the meter updates" align="right">
+            <Txt variant="small">
+              An accepted scan writes the entry and an outbox row in one Postgres transaction. Change data capture sends it through Redpanda to the occupancy worker, which updates Redis. This page polls every 3 seconds.
+            </Txt>
+            <Txt variant="small">Amber from 60 %, red from 85 %; it drops back only below 50 % and 75 %.</Txt>
+          </InfoButton>
+        </View>
+        {live.status === 'loading' && <LoadingSkeleton blocks={[80]} />}
+        {live.status === 'error' && <Txt tone="danger">Can&apos;t load the crowd level.</Txt>}
+        {live.status === 'success' && <CrowdMeter state={live.data.crowd} capacity={live.data.capacity} stale={live.stale} />}
+      </View>
+
+      {log.length > 1 && (
+        <View style={{ gap: space[2] }}>
+          <Txt variant="h4">Earlier scans</Txt>
+          {log.slice(1).map((e) => (
+            <View key={e.at} style={{ flexDirection: 'row', alignItems: 'center', gap: space[2], minHeight: 36 }}>
+              {e.ok ? <CircleCheck size={16} color={ok.text} aria-hidden /> : <CircleX size={16} color={colors.danger} aria-hidden />}
+              <Txt variant="small" style={{ flex: 1 }} numberOfLines={1}>
+                {e.ok ? 'Accepted' : 'Rejected'} · {e.message}
+                {e.simulated ? ' (simulated)' : ''}
+              </Txt>
+              <Txt variant="small" tone="muted">
+                {Math.round(e.roundTripMs)} ms
+              </Txt>
+            </View>
+          ))}
+        </View>
+      )}
+    </View>
+  );
+
+  return (
+    <View style={{ gap: space[6] }}>
+      <View style={{ gap: space[1] }}>
+        <Txt variant="eyebrow" color={colors.demo}>
+          Demo tool
+        </Txt>
+        <Txt variant="display" accessibilityRole="header" aria-level={1}>
+          Staff scanner
         </Txt>
       </View>
 
-      <GlassCard style={{ gap: space[3] }}>
-        <Txt variant="bodyStrong" nativeID="venue-label">
-          This gate belongs to
+      <View style={{ gap: space[2] }}>
+        <Txt variant="h4" nativeID="venue-label">
+          This gate is at
         </Txt>
         {attractions.status === 'loading' && <LoadingSkeleton blocks={[44]} />}
         {attractions.status === 'success' && (
-          <View accessibilityLabelledBy="venue-label" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {attractions.data.map((a) => (
-              <Chip key={a.id} label={a.name} selected={a.id === venue} onPress={() => setVenue(a.id)} />
-            ))}
-          </View>
+          <Segmented label="Gate location" scroll segmentWidth={200} segments={attractions.data.map((a) => ({ value: a.id, label: shortName(a.name), a11y: a.name }))} value={venue} onChange={setVenue} />
         )}
-      </GlassCard>
+      </View>
 
-      <GlassCard style={{ gap: space[3] }}>
-        <Txt variant="h3">Live crowd · {names.get(venue) ?? venue}</Txt>
-        <Txt variant="small" tone="subtle">
-          Polls the BFF every 3 s. Lines on the bar: amber at 60 %, red at 85 % (it drops back only below 50 % / 75 %).
-        </Txt>
-        {live.status === 'loading' && <LoadingSkeleton blocks={[80]} />}
-        {live.status === 'error' && <Txt tone="danger">Can't load the crowd level.</Txt>}
-        {live.status === 'success' && <CrowdMeter state={live.data.crowd} capacity={live.data.capacity} stale={live.stale} />}
-      </GlassCard>
+      <View style={{ flexDirection: isLaptop ? 'row' : 'column', gap: space[6], alignItems: 'flex-start' }}>
+        <View style={{ flex: isLaptop ? 1 : undefined, width: isLaptop ? undefined : '100%', minWidth: 0 }}>{input}</View>
+        <View style={{ flex: isLaptop ? 1 : undefined, width: isLaptop ? undefined : '100%', minWidth: 0 }}>{output}</View>
+      </View>
 
-      <GlassCard style={{ gap: space[4] }}>
-        <Txt variant="h3">Scan a ticket</Txt>
-        {bookable.length > 0 && (
-          <View style={{ gap: space[2] }}>
-            <Txt variant="small" tone="muted">
-              Passes booked in this browser (fetches a fresh code):
-            </Txt>
-            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {bookable.map((p) => (
-                <Chip key={p.passId} label={`${names.get(p.attractionId) ?? p.attractionId} · ${istTime(p.slotStart)}`} selected={false} onPress={() => pick(p.passId)} />
-              ))}
-            </View>
-          </View>
-        )}
-        <Txt variant="small" tone="muted" nativeID="token-label">
-          Pass code (paste, or pick above)
-        </Txt>
-        <TextInput
-          accessibilityLabelledBy="token-label"
-          accessibilityLabel="Pass code"
-          value={token}
-          onChangeText={setToken}
-          autoCapitalize="none"
-          autoCorrect={false}
-          multiline
-          placeholder="v1.…"
-          placeholderTextColor={colors.textSubtle}
-          style={{
-            minHeight: 72,
-            borderWidth: 1,
-            borderColor: colors.borderStrong,
-            borderRadius: radius.lg,
-            padding: space[3],
-            color: colors.text,
-            backgroundColor: colors.surfaceMuted,
-            fontFamily: 'monospace',
-            fontSize: 12,
-          }}
-        />
-        <Button
-          label="Scan ticket"
-          icon={<ScanLine size={18} color={colors.onPrimary} />}
-          onPress={scan}
-          loading={busy === 'scan'}
-          disabled={!token.trim() || busy !== null}
-        />
-      </GlassCard>
-
-      <GlassCard style={{ gap: space[3] }}>
-        <Txt variant="h3">Simulate rush</Txt>
-        <Txt variant="small" tone="muted">
-          Creates demo passes and admits them through the same sign → verify → one-transaction scan path. Every entry is
-          flagged simulated, and the meter says so.
-        </Txt>
+      <Disclosure title="Simulate a rush" hint="Adds simulated entries through the same scan path">
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-          <Button
-            kind="neutral"
-            label={`Rush to just below amber (+${toJustBelowAmber} simulated)`}
-            icon={<Users size={16} color={colors.text} />}
-            onPress={() => rush(toJustBelowAmber)}
-            loading={busy === 'rush'}
-            disabled={busy !== null || live.status !== 'success'}
-          />
+          <Button kind="neutral" label={`To just below amber (+${toJustBelowAmber} simulated)`} icon={<Users size={16} color={colors.text} />} onPress={() => rush(toJustBelowAmber)} loading={busy === 'rush'} disabled={busy !== null || live.status !== 'success'} />
           <Button kind="neutral" label="+10 simulated" onPress={() => rush(10)} disabled={busy !== null} />
         </View>
-      </GlassCard>
-
-      <View style={{ gap: space[2] }} accessibilityLiveRegion="polite">
-        <Txt variant="h3">Results</Txt>
-        {log.length === 0 && (
-          <Txt tone="muted">No scans yet.</Txt>
-        )}
-        {log.map((e) => (
-          <View
-            key={e.at}
-            style={{
-              flexDirection: 'row',
-              gap: space[3],
-              alignItems: 'center',
-              padding: space[3],
-              borderRadius: radius.xl,
-              borderWidth: 1,
-              borderColor: e.ok ? ok.border : colors.danger,
-              backgroundColor: e.ok ? ok.bg : colors.dangerSurface,
-            }}
-          >
-            {e.ok ? <CircleCheck size={22} color={ok.text} aria-hidden /> : <CircleX size={22} color={colors.danger} aria-hidden />}
-            <View style={{ flex: 1, gap: 2 }}>
-              <Txt variant="bodyStrong" color={e.ok ? ok.text : colors.danger}>
-                {e.ok ? 'Accepted' : 'Rejected'} · {e.code}
-                {e.simulated ? ' · simulated' : ''}
-              </Txt>
-              <Txt variant="small" color={e.ok ? ok.text : colors.text}>
-                {e.message}
-              </Txt>
-            </View>
-            <Txt variant="small" color={e.ok ? ok.text : colors.text}>
-              {Math.round(e.roundTripMs)} ms{e.serverMs !== undefined ? ` (server ${e.serverMs} ms)` : ''}
-            </Txt>
-          </View>
-        ))}
-      </View>
+      </Disclosure>
     </View>
   );
 }

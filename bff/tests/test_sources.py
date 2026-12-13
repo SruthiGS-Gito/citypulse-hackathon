@@ -74,16 +74,42 @@ def test_sources_endpoint_reflects_config(sources_env):
     assert TestClient(app).get("/api/v1/sources").json()["simulatedActive"] is False
 
 
-def test_rush_refuses_when_simulator_disabled(sources_env):
-    from tests.conftest import GATE_KEY, TEST_ATTRACTION
+class _AllowAll:
+    """Rate limiter stand-in: always allows, needs no Redis."""
 
+    def take(self, bucket, subject):
+        return True, 0
+
+
+class _NoRedis:
+    """Redis stand-in that fails loudly if the refused rush ever tries to use it."""
+
+    def __getattr__(self, name):
+        raise AssertionError(f"rush touched Redis ({name}) although the simulator is disabled")
+
+
+def test_rush_refuses_when_simulator_disabled(sources_env, monkeypatch):
+    """Hermetic: no Redis, Mongo or Postgres, and nothing read from the environment decides the
+    result. Content includes the test venue, demo tools are on, the gate key is the test key, so
+    the only reason left to refuse is the disabled simulator source."""
+    from app.main import get_content, get_limiter, get_redis
+    from tests.conftest import GATE_KEY, TEST_ATTRACTION, test_content
+
+    monkeypatch.setenv("DEMO_TOOLS", "true")
     sources_env("partner_api")
-    res = TestClient(app).post(
-        "/api/v1/demo/rush",
-        json={"attractionId": TEST_ATTRACTION, "count": 1},
-        headers={"X-Gate-Key": GATE_KEY},
-    )
-    # 409 SOURCE_DISABLED (or 404 if this test content lacks the venue); never an admission
-    assert res.status_code in (404, 409), res.text
-    if res.status_code == 409:
-        assert res.json()["error"]["code"] == "SOURCE_DISABLED"
+    ingested = []
+    monkeypatch.setattr(SimulatorAdapter, "ingest", lambda self, *a, **k: ingested.append(a) or 0)
+    app.dependency_overrides[get_content] = test_content
+    app.dependency_overrides[get_limiter] = _AllowAll
+    app.dependency_overrides[get_redis] = _NoRedis
+    try:
+        res = TestClient(app).post(
+            "/api/v1/demo/rush",
+            json={"attractionId": TEST_ATTRACTION, "count": 1},
+            headers={"X-Gate-Key": GATE_KEY},
+        )
+    finally:
+        app.dependency_overrides.clear()
+    assert res.status_code == 409, res.text
+    assert res.json()["error"]["code"] == "SOURCE_DISABLED"
+    assert ingested == []

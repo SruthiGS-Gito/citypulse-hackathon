@@ -131,6 +131,13 @@ We read the organiser brief (photo) and handbook (PDF). Both are git-ignored, si
 
 **Also from the reference, rejected:** visitor names (PII), the temple featured card and audio stop (D8), and the price.
 
+**Later (13 Dec): how the open items in this table were settled.** The table above is the
+original 12 Dec plan and is left as written. QR library: `react-qr-code@2.2.0` (see the QR entry
+below). Audio: no audio files or player library; the device's own speech voice reads the script
+(Web Speech API), with a timed read-along when no voice exists. Offline: the walk text is kept in
+the browser's localStorage (web only); no downloaded audio and no service worker. Live updates
+are polled every 3 s, not pushed over SSE.
+
 ## D12 — Design tokens and font packages (2026-12-12)
 
 - Tokens are plain TypeScript values in `packages/shared/tokens/` (colours incl. dark mode, crowd mapping, typography, spacing, radii, breakpoints). There's no Tailwind dependency; the reference's Tailwind colours are written out as hex (Tailwind v3 values).

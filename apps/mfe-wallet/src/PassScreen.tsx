@@ -1,50 +1,172 @@
-import { CalendarClock, CreditCard, QrCode, RefreshCw, ShieldCheck, WifiOff } from 'lucide-react-native';
+import { CreditCard } from 'lucide-react-native';
 import { useMemo, useState, type ReactNode } from 'react';
-import { View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import {
   api,
   ApiError,
   Button,
-  Chip,
+  Disclosure,
   ErrorState,
-  GlassCard,
+  InfoButton,
   istDay,
   istTime,
   LoadingSkeleton,
+  radius,
+  Segmented,
   space,
+  touch,
   Txt,
   upcomingSlots,
   usePolling,
   useRequest,
   useTheme,
+  type Attraction,
   type Pass,
-  Disclosure,
+  type RequestState,
 } from '@citypulse/shared';
 import { BoardingPass } from './BoardingPass';
+import { PlacePicker } from './PlacePicker';
 
 const ERROR_TEXT: Record<string, string> = {
   RATE_LIMITED: 'Too many bookings in a short time. Wait a few seconds and try again.',
-  BAD_SLOT: 'That slot is no longer available. Pick another one.',
-  NOT_FOUND: 'That attraction is not bookable.',
+  BAD_SLOT: 'That time is no longer available. Pick another one.',
+  NOT_FOUND: 'That place is not bookable.',
   NETWORK: "Can't reach the CityPulse server.",
-  SERVER_MISCONFIGURED: 'The server is missing its signing keys (see .env).',
+  SERVER_MISCONFIGURED: 'The server is missing its signing keys.',
 };
 
-/** Wallet: choose attraction + slot, demo payment, then the boarding pass with a live QR. */
+/** Pass: the QR ticket first. With no pass, a three-step booking: place, time, demo payment. */
 export function PassScreen({ initialAttractionId }: { initialAttractionId?: string }) {
-  const { colors } = useTheme();
   const attractions = useRequest((s) => api.attractions(s), []);
   const passes = usePolling((s) => api.myPasses(s), 5000, []);
+  const [selected, setSelected] = useState<string | null>(null);
+
+  const names = new Map(attractions.status === 'success' ? attractions.data.map((a) => [a.id, a.name]) : []);
+  const myPasses: Pass[] = passes.status === 'success' ? passes.data : [];
+  const upcoming = myPasses.filter((p) => p.status === 'booked' && Date.parse(p.slotEnd) > Date.now()).sort((a, b) => Date.parse(a.slotStart) - Date.parse(b.slotStart));
+  const current = myPasses.find((p) => p.passId === selected) ?? upcoming[0];
+  const others = myPasses.filter((p) => p.passId !== current?.passId).slice(0, 6);
+
+  const booking = (
+    <BookingSteps
+      initialAttractionId={initialAttractionId}
+      attractions={attractions}
+      onBooked={(id) => {
+        setSelected(id);
+        passes.reload();
+      }}
+    />
+  );
+
+  return (
+    <View style={{ gap: space[6], width: '100%', maxWidth: 560, alignSelf: 'center' }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' }}>
+        <Txt variant="display" accessibilityRole="header" aria-level={1}>
+          Pass
+        </Txt>
+        <InfoButton label="How your pass works" align="right">
+          <Txt variant="small">One-hour slot. The gate opens 15 minutes before it starts.</Txt>
+          <Txt variant="small">The QR code is signed, works once, and refreshes every 30 seconds, so a screenshot stops working.</Txt>
+          <Txt variant="small">Linked to a random id on this device, not your name. Demo payment only: no card details are asked for.</Txt>
+        </InfoButton>
+      </View>
+
+      {passes.status === 'loading' && <LoadingSkeleton blocks={[460]} />}
+      {passes.status === 'error' && <ErrorState title="Can't load your passes" message="The CityPulse server didn't respond." onRetry={passes.reload} />}
+
+      {current ? (
+        <>
+          <BoardingPass pass={current} attractionName={names.get(current.attractionId) ?? current.attractionId} />
+          {others.length > 0 && (
+            <View style={{ gap: space[2] }}>
+              <Txt variant="h3" accessibilityRole="header">
+                Your other passes
+              </Txt>
+              {others.map((p) => (
+                <PassRow key={p.passId} pass={p} name={names.get(p.attractionId) ?? p.attractionId} onPress={() => setSelected(p.passId)} />
+              ))}
+            </View>
+          )}
+          <Disclosure title="Book another time" hint="Place, time, demo payment">
+            {booking}
+          </Disclosure>
+        </>
+      ) : (
+        passes.status === 'success' && booking
+      )}
+    </View>
+  );
+}
+
+function PassRow({ pass, name, onPress }: { pass: Pass; name: string; onPress: () => void }) {
+  const { colors } = useTheme();
+  const state = pass.status === 'booked' && Date.parse(pass.slotEnd) <= Date.now() ? 'expired' : pass.status;
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Show pass for ${name}, ${istDay(pass.slotStart)} ${istTime(pass.slotStart)}, ${state}`}
+      onPress={onPress}
+      style={(s) => ({
+        minHeight: 56,
+        flexDirection: 'row',
+        alignItems: 'center',
+        gap: space[3],
+        paddingHorizontal: space[4],
+        borderRadius: radius.control,
+        borderWidth: 1,
+        borderColor: colors.border,
+        backgroundColor: (s as { hovered?: boolean }).hovered ? colors.surfaceMuted : colors.surface,
+      })}
+    >
+      <View style={{ flex: 1, minWidth: 0 }}>
+        <Txt variant="bodyStrong" numberOfLines={1}>
+          {name}
+        </Txt>
+        <Txt variant="small" tone="muted">
+          {istDay(pass.slotStart)} · {istTime(pass.slotStart)}
+        </Txt>
+      </View>
+      <Txt variant="small" tone="muted" style={{ textTransform: 'capitalize' }}>
+        {state}
+      </Txt>
+    </Pressable>
+  );
+}
+
+function Step({ n, title, id, children, top }: { n: number; title: string; id: string; children: ReactNode; top?: boolean }) {
+  const { colors } = useTheme();
+  return (
+    <View style={{ gap: space[3], position: 'relative', zIndex: top ? 30 : 0 }}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: space[2] }}>
+        <View aria-hidden style={{ width: 28, height: 28, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: colors.accentSoft }}>
+          <Txt variant="bodyStrong" color={colors.accent}>
+            {n}
+          </Txt>
+        </View>
+        <Txt variant="h4" nativeID={id}>
+          {title}
+        </Txt>
+      </View>
+      {children}
+    </View>
+  );
+}
+
+function BookingSteps({
+  initialAttractionId,
+  attractions,
+  onBooked,
+}: {
+  initialAttractionId?: string;
+  attractions: RequestState<Attraction[]>;
+  onBooked: (passId: string) => void;
+}) {
+  const { colors } = useTheme();
   const slots = useMemo(() => upcomingSlots(6), []);
   const [attractionId, setAttractionId] = useState<string | null>(initialAttractionId ?? null);
   const [slot, setSlot] = useState(slots[0]?.start ?? '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<string | null>(null);
-
-  const names = new Map(attractions.status === 'success' ? attractions.data.map((a) => [a.id, a.name]) : []);
-  const myPasses: Pass[] = passes.status === 'success' ? passes.data : [];
-  const current = myPasses.find((p) => p.passId === selected) ?? myPasses.find((p) => p.status === 'booked') ?? myPasses[0];
 
   const pay = async () => {
     if (!attractionId || !slot) return;
@@ -52,8 +174,7 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
     setError(null);
     try {
       const created = await api.buyPass(attractionId, slot);
-      setSelected(created.passId);
-      passes.reload();
+      onBooked(created.passId);
     } catch (e) {
       const code = e instanceof ApiError ? e.code : 'NETWORK';
       setError(ERROR_TEXT[code] ?? (e as Error).message);
@@ -62,146 +183,27 @@ export function PassScreen({ initialAttractionId }: { initialAttractionId?: stri
     }
   };
 
-  const left = (
-    <View style={{ gap: space[5] }}>
-      {passes.status === 'loading' && <LoadingSkeleton blocks={[420]} />}
-      {passes.status === 'error' && (
-        <ErrorState title="Can't load your passes" message="Check that the BFF is running, then try again." onRetry={passes.reload} />
-      )}
-      {current && (
-        <BoardingPass
-          pass={current}
-          attractionName={names.get(current.attractionId) ?? current.attractionId}
-        />
-      )}
-      {passes.status === 'success' && !current && <NoPassTicket />}
-    </View>
-  );
-  const bookForm = (
-      <GlassCard style={{ gap: space[5] }}>
-
-        <View style={{ gap: space[2] }}>
-          <Txt variant="bodyStrong" nativeID="attraction-label">
-            1. Attraction
-          </Txt>
-          {attractions.status === 'loading' && <LoadingSkeleton blocks={[44, 44]} />}
-          {attractions.status === 'error' && <Txt tone="danger">Can't load attractions.</Txt>}
-          {attractions.status === 'success' && (
-            <View accessibilityLabelledBy="attraction-label" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-              {attractions.data.map((a) => (
-                <Chip key={a.id} label={a.dayTrip ? `${a.name} (day trip)` : a.name} selected={a.id === attractionId} onPress={() => setAttractionId(a.id)} />
-              ))}
-            </View>
-          )}
-        </View>
-
-        <View style={{ gap: space[2] }}>
-          <Txt variant="bodyStrong" nativeID="slot-label">
-            2. Time slot (IST, 1 hour)
-          </Txt>
-          <View accessibilityLabelledBy="slot-label" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {slots.map((s) => (
-              <Chip key={s.start} label={s.isCurrent ? `${s.label} · now` : s.label} selected={s.start === slot} onPress={() => setSlot(s.start)} />
-            ))}
-          </View>
-        </View>
-
+  return (
+    <View style={{ gap: space[6], padding: space[6], borderRadius: radius.card, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.surface }}>
+      <Step n={1} title="Place" id="book-place" top>
+        {attractions.status === 'loading' && <LoadingSkeleton blocks={[44, 44]} />}
+        {attractions.status === 'error' && <Txt tone="danger">Can&apos;t load places.</Txt>}
+        {attractions.status === 'success' && <PlacePicker places={attractions.data} value={attractionId} onChange={(id) => setAttractionId(id || null)} labelledBy="book-place" />}
+      </Step>
+      <Step n={2} title="Time (IST)" id="book-time">
+        <Segmented label="Time slot" scroll segmentWidth={120} segments={slots.map((s) => ({ value: s.start, label: s.isCurrent ? `${s.label.slice(0, 5)} now` : s.label }))} value={slot} onChange={setSlot} />
+      </Step>
+      <Step n={3} title="Pay" id="book-pay">
         {error && (
           <Txt tone="danger" accessibilityRole="alert">
             {error}
           </Txt>
         )}
-        <Button
-          kind="cta"
-          label="Demo payment · ₹0, no money moves"
-          icon={<CreditCard size={18} color={colors.onCta} />}
-          onPress={pay}
-          loading={busy}
-          disabled={!attractionId || !slot}
-        />
-        <Txt variant="small" tone="subtle">
-          Demo only: no card details are asked for or stored. Your pass is linked to a random device id, not your name.
+        <Button kind="cta" label="Demo payment · ₹0" icon={<CreditCard size={18} color={colors.onCta} />} onPress={pay} loading={busy} disabled={!attractionId || !slot} />
+        <Txt variant="small" tone="subtle" style={{ minHeight: touch.min / 2 }}>
+          No money moves and no card details are asked for.
         </Txt>
-      </GlassCard>
-  );
-
-  const hasPass = Boolean(current);
-  return (
-    <View style={{ gap: space[5], width: '100%', maxWidth: 560, alignSelf: 'center' }}>
-      <Txt variant="h2" accessibilityRole="header">
-        CityPass
-      </Txt>
-      {left}
-      {hasPass ? (
-        <Disclosure title="Book another time" hint="Pick a place and a one-hour slot">
-          {bookForm}
-        </Disclosure>
-      ) : (
-        bookForm
-      )}
-      {myPasses.length > 1 && (
-        <View style={{ gap: space[2] }}>
-          <Txt variant="h3" nativeID="my-passes-label">
-            My passes
-          </Txt>
-          <View accessibilityLabelledBy="my-passes-label" style={{ flexDirection: 'row', flexWrap: 'wrap', gap: space[2] }}>
-            {myPasses.map((p) => (
-              <Chip
-                key={p.passId}
-                selected={p.passId === current?.passId}
-                onPress={() => setSelected(p.passId)}
-                label={`${names.get(p.attractionId) ?? p.attractionId} · ${istDay(p.slotStart)} ${istTime(p.slotStart)} · ${p.status}`}
-              />
-            ))}
-          </View>
-        </View>
-      )}
-      <Disclosure title="How your pass works" hint="Timed entry, refreshing QR, no personal data">
-        <Benefits />
-      </Disclosure>
+      </Step>
     </View>
-  );
-}
-
-/** Only statements that are true of this build. */
-function Benefits() {
-  const { colors } = useTheme();
-  const items: { icon: ReactNode; title: string; text: string }[] = [
-    { icon: <CalendarClock size={18} color={colors.accent} />, title: 'Timed entry', text: 'One-hour slot; the gate opens 15 minutes before it starts.' },
-    { icon: <ShieldCheck size={18} color={colors.accent} />, title: 'Signed, single-use QR', text: 'Checked on the server: a reused, tampered or expired code is rejected.' },
-    { icon: <RefreshCw size={18} color={colors.accent} />, title: 'Refreshes every 30 s', text: 'Each code lives 60 seconds, so a screenshot stops working.' },
-    { icon: <WifiOff size={18} color={colors.accent} />, title: 'Offline-aware', text: "If the connection drops you see a warning; the last code is kept until it expires." },
-    { icon: <QrCode size={18} color={colors.accent} />, title: 'No personal data', text: 'Linked to a random device id, not your name. Demo payment only.' },
-  ];
-  return (
-    <GlassCard style={{ gap: space[3] }}>
-      {items.map((b) => (
-        <View key={b.title} style={{ flexDirection: 'row', gap: space[3], alignItems: 'flex-start' }}>
-          <View aria-hidden style={{ width: 36, height: 36, borderRadius: 10, backgroundColor: colors.accentSoft, alignItems: 'center', justifyContent: 'center' }}>
-            {b.icon}
-          </View>
-          <View style={{ flex: 1 }}>
-            <Txt variant="bodyStrong">{b.title}</Txt>
-            <Txt variant="small" tone="muted">
-              {b.text}
-            </Txt>
-          </View>
-        </View>
-      ))}
-    </GlassCard>
-  );
-}
-
-/** Ticket-shaped empty state, so the pass area isn't blank before the first booking. */
-function NoPassTicket() {
-  const { colors } = useTheme();
-  return (
-    <GlassCard style={{ alignItems: 'center', gap: space[3], paddingVertical: space[8], borderStyle: 'dashed' }}>
-      <QrCode size={44} color={colors.textSubtle} aria-hidden />
-      <Txt variant="h3">No active pass</Txt>
-      <Txt tone="muted" style={{ textAlign: 'center' }}>
-        Pick an attraction and a time slot, then use the demo payment. Your QR pass appears here.
-      </Txt>
-    </GlassCard>
   );
 }
