@@ -9,6 +9,6 @@
   "peerDependencies": {
     "lucide-react-native": "*",
     "react": "*",
-    "react-native": "*"
+    "react-native": "^0.89.0"
   }
 }
