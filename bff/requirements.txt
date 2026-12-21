@@ -12,4 +12,4 @@ jsonschema==4.26.0  # MIT; validates gate.scans events against docs/contracts (t
 # Dev / test
 pytest==9.2.0
 httpx==0.29.0
-ruff==0.17.7
+ruff==0.17.8
